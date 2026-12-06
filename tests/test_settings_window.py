@@ -1,0 +1,114 @@
+"""Unit and GUI tests for settings_window."""
+
+from __future__ import annotations
+
+import base64
+
+import pytest
+from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtWidgets import QFileDialog, QLineEdit
+
+import settings_window
+
+
+# --------------------------------------------------------------------------- #
+# _parse_int_clamped
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("raw", "default", "expected"),
+    [
+        ("5", 3, 5),
+        ("-2", 3, 0),
+        ("99", 3, 15),
+        ("2.6", 3, 3),
+        ("", 3, 3),
+        (None, 3, 3),
+        ("bad", 3, 3),
+        ("inf", 3, 3),
+        ("-inf", 3, 3),
+        ("nan", 3, 3),
+    ],
+)
+def test_parse_int_clamped(raw, default, expected):
+    assert settings_window._parse_int_clamped(raw, default) == expected
+
+
+# --------------------------------------------------------------------------- #
+# read_env_config / save_env_config
+# --------------------------------------------------------------------------- #
+def test_save_and_read_env_config_preserves_comments_and_sanitizes(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("# Keep this comment\nCUSTOM_KEY=keep_me\nCOOLDOWN_SEC=1\n", encoding="utf-8")
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+
+    settings_window.save_env_config("sk-abc\r\nFAKE=1", cooldown_sec=25, wake_delay_sec=-3)
+
+    content = env_file.read_text(encoding="utf-8")
+    assert "# Keep this comment" in content
+    assert "CUSTOM_KEY=keep_me" in content
+    assert "\nFAKE=1" not in content
+    assert "DEEPSEEK_API_KEY=sk-abcFAKE=1\n" in content
+
+    cfg = settings_window.read_env_config()
+    assert cfg["DEEPSEEK_API_KEY"] == "sk-abcFAKE=1"
+    assert cfg["COOLDOWN_SEC"] == "15"
+    assert cfg["WAKE_DELAY_SEC"] == "0"
+
+
+# --------------------------------------------------------------------------- #
+# PowerShell quoting & base64 encoding helpers
+# --------------------------------------------------------------------------- #
+def test_ps_quote_escapes_single_quotes():
+    assert settings_window._ps_quote("C:\\O'Brien\\app.ps1") == "'C:\\O''Brien\\app.ps1'"
+
+
+def test_ps_encoded_utf16le_roundtrip():
+    script = "Write-Host 'Привет мир'"
+    encoded = settings_window._ps_encoded(script)
+    decoded = base64.b64decode(encoded).decode("utf-16-le")
+    assert decoded == script
+
+
+# --------------------------------------------------------------------------- #
+# GUI widget tests
+# --------------------------------------------------------------------------- #
+@pytest.mark.gui
+def test_settings_window_toggle_key_and_sticker_safety(qtbot, tmp_path, monkeypatch):
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    existing_sticker = assets_dir / "sticker.png"
+    img = QImage(16, 16, QImage.Format.Format_RGBA8888)
+    img.fill(QColor("#22C55E"))
+    assert img.save(str(existing_sticker), "PNG")
+
+    corrupt_file = tmp_path / "corrupt.png"
+    corrupt_file.write_bytes(b"not-a-valid-png")
+
+    env_file = tmp_path / ".env"
+    monkeypatch.setattr(settings_window, "ASSETS_DIR", assets_dir)
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+
+    win = settings_window.SettingsWindow()
+    qtbot.addWidget(win)
+    win.show()
+
+    # API key visibility toggle
+    assert win.api_key_input.echoMode() == QLineEdit.EchoMode.Password
+    win._on_toggle_api_visibility()
+    assert win.api_key_input.echoMode() == QLineEdit.EchoMode.Normal
+    assert win.toggle_key_btn.text() == "Скрыть"
+
+    # Selecting corrupt image must fail safely without deleting existing sticker
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(corrupt_file), ""))
+    win._on_choose_sticker()
+    assert existing_sticker.is_file()
+    assert win.toast_label.text() == "Некорректный файл изображения"
+
+    # Selecting the already active sticker path must not delete it
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(existing_sticker), ""))
+    win._on_choose_sticker()
+    assert existing_sticker.is_file()
+    assert win.sticker_name_label.text() == "sticker.png"
+
+    win.close()

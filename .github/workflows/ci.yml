@@ -37,21 +37,33 @@ jobs:
       - name: Lint with ruff
         run: python -m ruff check .
 
-      - name: Verify PowerShell scripts parse
+      - name: Verify PowerShell scripts parse and keep UTF-8 BOM
         shell: pwsh
         run: |
           $failed = $false
-          foreach ($f in 'install_task.ps1','uninstall_task.ps1','create_shortcut.ps1') {
+          foreach ($f in 'install_task.ps1','uninstall_task.ps1','create_shortcut.ps1','build.ps1') {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors) | Out-Null
             if ($errors) {
               Write-Host "::error file=$f::$($errors[0].Message)"
               $failed = $true
             } else {
-              Write-Host "$f OK"
+              Write-Host "$f parse OK"
+            }
+          }
+          foreach ($f in 'install_task.ps1','uninstall_task.ps1','create_shortcut.ps1') {
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $f))
+            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+            if (-not $hasBom) {
+              Write-Host "::error file=$f::Missing UTF-8 BOM required by Windows PowerShell 5.1"
+              $failed = $true
+            } else {
+              Write-Host "$f BOM OK"
             }
           }
           if ($failed) { exit 1 }
 
       - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q

@@ -10,8 +10,6 @@ Usage:
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
-
 ROOT = Path(SPECPATH).resolve()
 
 # Data files bundled next to the executable.
@@ -25,8 +23,14 @@ datas = [
 ]
 
 # settings_window is imported lazily inside functions, so make sure it is
-# discovered by the analysis phase.
-hiddenimports = ["settings_window", *collect_submodules("PyQt6")]
+# discovered by the analysis phase without pulling unused Qt submodules.
+hiddenimports = [
+    "settings_window",
+    "PyQt6.QtCore",
+    "PyQt6.QtGui",
+    "PyQt6.QtWidgets",
+    "PyQt6.sip",
+]
 
 a = Analysis(
     ["focus_popup.py"],

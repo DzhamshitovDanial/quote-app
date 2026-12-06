@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import math
 import os
 import re
 import shutil
@@ -33,6 +34,7 @@ from PyQt6.QtGui import (
     QMouseEvent,
     QPainter,
     QPen,
+    QPixmap,
 )
 from PyQt6.QtWidgets import (
     QAbstractButton,
@@ -48,10 +50,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-BASE_DIR = Path(__file__).resolve().parent
-ENV_FILE = BASE_DIR / ".env"
-ASSETS_DIR = BASE_DIR / "assets"
-ICON_FILE = ASSETS_DIR / "icon.ico"
+from focus_popup import (
+    ASSETS_DIR,
+    BASE_DIR,
+    ENV_FILE,
+    ICON_FILE,
+    RESOURCE_DIR,
+)
+
+SCRIPTS_DIR = RESOURCE_DIR
 TASK_NAME = "FocusQuote"
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -62,8 +69,11 @@ def _parse_int_clamped(raw: str | None, default: int, minimum: int = 0, maximum:
     if raw is None or not str(raw).strip():
         return default
     try:
-        value = int(round(float(str(raw).strip())))
-    except ValueError:
+        fval = float(str(raw).strip())
+        if not math.isfinite(fval):
+            return default
+        value = int(round(fval))
+    except (ValueError, OverflowError):
         return default
     return max(minimum, min(maximum, value))
 
@@ -80,8 +90,9 @@ def read_env_config() -> dict[str, str]:
 
 def save_env_config(api_key: str, cooldown_sec: int, wake_delay_sec: int) -> None:
     """Update .env preserving comments/other keys, and sync os.environ."""
+    sanitized_key = re.sub(r"[\r\n]+", "", api_key).strip()
     updates = {
-        "DEEPSEEK_API_KEY": api_key.strip(),
+        "DEEPSEEK_API_KEY": sanitized_key,
         "COOLDOWN_SEC": str(max(0, min(15, int(cooldown_sec)))),
         "WAKE_DELAY_SEC": str(max(0, min(15, int(wake_delay_sec)))),
     }
@@ -107,6 +118,7 @@ def save_env_config(api_key: str, cooldown_sec: int, wake_delay_sec: int) -> Non
             new_lines.append(f"{key}={value}")
 
     content = "\n".join(new_lines) + "\n"
+    ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
     ENV_FILE.write_text(content, encoding="utf-8")
 
     for key, value in updates.items():
@@ -177,123 +189,141 @@ class TaskToggleWorker(QThread):
         self._target_enabled = target_enabled
 
     def run(self) -> None:
-        script_name = "install_task.ps1" if self._target_enabled else "uninstall_task.ps1"
-        script_path = BASE_DIR / script_name
-        if not script_path.is_file():
-            self.completed.emit(is_autostart_enabled(), f"Не найден файл {script_name}")
-            return
-
-        pythonw_path = _resolve_pythonw_for_task()
-        target_user = _resolve_target_user()
-
-        extra_args: list[str] = []
-        if self._target_enabled:
-            if pythonw_path:
-                extra_args.extend(["-PythonwPath", pythonw_path])
-            if target_user:
-                extra_args.extend(["-TargetUser", target_user])
-
-        non_elevated = subprocess.run(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-WindowStyle",
-                "Hidden",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                str(script_path),
-                *extra_args,
-            ],
-            cwd=str(BASE_DIR),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            creationflags=CREATE_NO_WINDOW,
-        )
-
-        actual = is_autostart_enabled()
-        if actual == self._target_enabled:
-            self.completed.emit(actual, "")
-            return
-
-        # Retry with Windows UAC elevation using UTF-16LE -EncodedCommand so paths with spaces are safe
-        fd, err_file_str = tempfile.mkstemp(prefix="focusquote_task_", suffix=".txt")
-        os.close(fd)
-        err_file = Path(err_file_str)
         try:
-            err_file.unlink(missing_ok=True)
-            ps_params = ""
+            script_name = "install_task.ps1" if self._target_enabled else "uninstall_task.ps1"
+            script_path = SCRIPTS_DIR / script_name
+            if not script_path.is_file():
+                script_path = BASE_DIR / script_name
+            if not script_path.is_file():
+                self.completed.emit(is_autostart_enabled(), f"Не найден файл {script_name}")
+                return
+
+            is_frozen = bool(getattr(sys, "frozen", False))
+            exe_path = sys.executable if is_frozen else ""
+            pythonw_path = "" if is_frozen else _resolve_pythonw_for_task()
+            target_user = _resolve_target_user()
+
+            extra_args: list[str] = []
             if self._target_enabled:
-                if pythonw_path:
-                    ps_params += f" -PythonwPath {_ps_quote(pythonw_path)}"
+                if exe_path:
+                    extra_args.extend(["-ExePath", exe_path])
+                elif pythonw_path:
+                    extra_args.extend(["-PythonwPath", pythonw_path])
                 if target_user:
-                    ps_params += f" -TargetUser {_ps_quote(target_user)}"
+                    extra_args.extend(["-TargetUser", target_user])
 
-            inner_ps = (
-                "$ErrorActionPreference = 'Stop'\n"
-                "try {\n"
-                f"  & {_ps_quote(str(script_path))}{ps_params}\n"
-                "}\n"
-                "catch {\n"
-                f"  [System.IO.File]::WriteAllText({_ps_quote(str(err_file))}, $_.Exception.Message, [System.Text.Encoding]::UTF8)\n"
-                "  exit 1\n"
-                "}\n"
-            )
-            inner_b64 = _ps_encoded(inner_ps)
-
-            outer_ps = (
-                "Start-Process -FilePath 'powershell.exe' "
-                f"-ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-EncodedCommand','{inner_b64}') "
-                "-Verb RunAs -Wait -WindowStyle Hidden"
-            )
-            elevated = subprocess.run(
-                [
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-EncodedCommand",
-                    _ps_encoded(outer_ps),
-                ],
-                cwd=str(BASE_DIR),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                creationflags=CREATE_NO_WINDOW,
-            )
+            non_elevated_stderr = ""
+            try:
+                non_elevated = subprocess.run(
+                    [
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-WindowStyle",
+                        "Hidden",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-File",
+                        str(script_path),
+                        *extra_args,
+                    ],
+                    cwd=str(script_path.parent),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=CREATE_NO_WINDOW,
+                    timeout=15,
+                )
+                non_elevated_stderr = (non_elevated.stderr or "").strip()
+            except subprocess.TimeoutExpired:
+                non_elevated_stderr = "Превышено время ожидания"
 
             actual = is_autostart_enabled()
             if actual == self._target_enabled:
                 self.completed.emit(actual, "")
                 return
 
-            error_msg = ""
-            if err_file.is_file():
-                file_err = err_file.read_text(encoding="utf-8", errors="replace").strip()
-                if file_err:
-                    error_msg = file_err.splitlines()[0][:120]
-
-            if not error_msg:
-                outer_err = (elevated.stderr or "").strip()
-                lower_outer = outer_err.lower()
-                if elevated.returncode != 0 and any(
-                    token in lower_outer for token in ("1223", "cancel", "отмен")
-                ):
-                    error_msg = "Отменено пользователем"
-                elif (non_elevated.stderr or "").strip():
-                    error_msg = non_elevated.stderr.strip().splitlines()[0][:120]
-                else:
-                    error_msg = "Не удалось изменить задачу планировщика"
-
-            self.completed.emit(actual, error_msg)
-        finally:
+            # Retry with Windows UAC elevation using UTF-16LE -EncodedCommand so paths with spaces are safe
+            fd, err_file_str = tempfile.mkstemp(prefix="focusquote_task_", suffix=".txt")
+            os.close(fd)
+            err_file = Path(err_file_str)
             try:
                 err_file.unlink(missing_ok=True)
-            except OSError:
-                pass
+                ps_params = ""
+                if self._target_enabled:
+                    if exe_path:
+                        ps_params += f" -ExePath {_ps_quote(exe_path)}"
+                    elif pythonw_path:
+                        ps_params += f" -PythonwPath {_ps_quote(pythonw_path)}"
+                    if target_user:
+                        ps_params += f" -TargetUser {_ps_quote(target_user)}"
+
+                inner_ps = (
+                    "$ErrorActionPreference = 'Stop'\n"
+                    "try {\n"
+                    f"  & {_ps_quote(str(script_path))}{ps_params}\n"
+                    "}\n"
+                    "catch {\n"
+                    f"  [System.IO.File]::WriteAllText({_ps_quote(str(err_file))}, $_.Exception.Message, [System.Text.Encoding]::UTF8)\n"
+                    "  exit 1\n"
+                    "}\n"
+                )
+                inner_b64 = _ps_encoded(inner_ps)
+
+                outer_ps = (
+                    "Start-Process -FilePath 'powershell.exe' "
+                    f"-ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-EncodedCommand','{inner_b64}') "
+                    "-Verb RunAs -Wait -WindowStyle Hidden"
+                )
+                elevated = subprocess.run(
+                    [
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-WindowStyle",
+                        "Hidden",
+                        "-EncodedCommand",
+                        _ps_encoded(outer_ps),
+                    ],
+                    cwd=str(script_path.parent),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=CREATE_NO_WINDOW,
+                )
+
+                actual = is_autostart_enabled()
+                if actual == self._target_enabled:
+                    self.completed.emit(actual, "")
+                    return
+
+                error_msg = ""
+                if err_file.is_file():
+                    file_err = err_file.read_text(encoding="utf-8", errors="replace").strip()
+                    if file_err:
+                        error_msg = file_err.splitlines()[0][:120]
+
+                if not error_msg:
+                    outer_err = (elevated.stderr or "").strip()
+                    lower_outer = outer_err.lower()
+                    if elevated.returncode != 0 and any(
+                        token in lower_outer for token in ("1223", "cancel", "отмен")
+                    ):
+                        error_msg = "Отменено пользователем"
+                    elif non_elevated_stderr:
+                        error_msg = non_elevated_stderr.splitlines()[0][:120]
+                    else:
+                        error_msg = "Не удалось изменить задачу планировщика"
+
+                self.completed.emit(actual, error_msg)
+            finally:
+                try:
+                    err_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        except Exception as exc:
+            msg = str(exc).strip().splitlines()[0][:120] if str(exc).strip() else "Ошибка применения автозапуска"
+            self.completed.emit(is_autostart_enabled(), msg)
 
 
 class ToggleSwitch(QAbstractButton):
@@ -541,6 +571,7 @@ class SettingsWindow(QWidget):
         status_row.addWidget(self.autostart_dot, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.autostart_status_label = QLabel(autostart_card)
+        self.autostart_status_label.setWordWrap(True)
         self.autostart_status_label.setStyleSheet(
             "font-family: 'Segoe UI';"
             "font-size: 12px;"
@@ -895,34 +926,63 @@ class SettingsWindow(QWidget):
             return
 
         src = Path(file_path)
+        if QPixmap(str(src)).isNull():
+            self._show_toast("Некорректный файл изображения", is_error=True)
+            return
+
         ext = src.suffix.lower()
         target_name = "sticker.png" if ext == ".png" else "sticker.jpg"
-        ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+        other_name = "sticker.jpg" if target_name == "sticker.png" else "sticker.png"
+        target = ASSETS_DIR / target_name
 
-        for old_name in ("sticker.png", "sticker.jpg"):
-            old_path = ASSETS_DIR / old_name
-            if old_path.exists():
-                old_path.unlink()
+        try:
+            ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+            if src.resolve() == target.resolve():
+                self._refresh_sticker_status()
+                return
+            shutil.copy2(src, target)
+            other_path = ASSETS_DIR / other_name
+            if other_path.exists():
+                other_path.unlink()
+        except OSError:
+            self._show_toast("Не удалось сохранить стикер", is_error=True)
+            return
 
-        shutil.copy2(src, ASSETS_DIR / target_name)
         self._refresh_sticker_status()
 
     def _on_remove_sticker(self) -> None:
-        for old_name in ("sticker.png", "sticker.jpg"):
-            old_path = ASSETS_DIR / old_name
-            if old_path.exists():
-                old_path.unlink()
+        try:
+            for old_name in ("sticker.png", "sticker.jpg"):
+                old_path = ASSETS_DIR / old_name
+                if old_path.exists():
+                    old_path.unlink()
+        except OSError:
+            self._show_toast("Не удалось удалить стикер", is_error=True)
+            return
         self._refresh_sticker_status()
 
     def _on_save_clicked(self) -> None:
-        save_env_config(
-            api_key=self.api_key_input.text().strip(),
-            cooldown_sec=self.cooldown_spin.value(),
-            wake_delay_sec=self.wake_delay_spin.value(),
-        )
+        try:
+            save_env_config(
+                api_key=self.api_key_input.text().strip(),
+                cooldown_sec=self.cooldown_spin.value(),
+                wake_delay_sec=self.wake_delay_spin.value(),
+            )
+        except OSError:
+            self._show_toast("Не удалось сохранить настройки", is_error=True)
+            return
         self._show_toast("Сохранено")
 
-    def _show_toast(self, text: str) -> None:
+    def _show_toast(self, text: str, is_error: bool = False) -> None:
+        color = "#EF4444" if is_error else "#22C55E"
+        self.toast_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 12px;"
+            "font-weight: 600;"
+            f"color: {color};"
+            "background: transparent;"
+            "border: none;"
+        )
         self.toast_label.setText(text)
         self.toast_label.show()
         self._toast_timer.start()
@@ -952,7 +1012,7 @@ class SettingsWindow(QWidget):
         import focus_popup
 
         if self._preview_window is not None:
-            self._preview_window.close()
+            self._preview_window.force_close()
 
         api_key = self.api_key_input.text().strip()
         self._preview_window = focus_popup.FocusQuoteWindow(
@@ -967,7 +1027,7 @@ class SettingsWindow(QWidget):
 
     def _focus_from_preview(self) -> None:
         if self._preview_window is not None:
-            self._preview_window.close()
+            self._preview_window.force_close()
             self._preview_window = None
         self.showNormal()
         self.raise_()
@@ -1029,12 +1089,26 @@ class SettingsWindow(QWidget):
         super().mouseReleaseEvent(event)
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        self._toast_timer.stop()
-        if self._preview_window is not None:
-            self._preview_window.close()
-            self._preview_window = None
         if self._task_worker is not None and self._task_worker.isRunning():
-            self._task_worker.wait(2000)
-        if self._preview_worker is not None and self._preview_worker.isRunning():
-            self._preview_worker.wait(1500)
+            self._show_toast("Дождитесь завершения автозапуска", is_error=True)
+            event.ignore()
+            return
+
+        self._toast_timer.stop()
+        if self._fade_in_anim is not None:
+            self._fade_in_anim.stop()
+        if self._preview_worker is not None:
+            try:
+                self._preview_worker.quote_ready.disconnect(self._on_preview_quote_ready)
+            except TypeError:
+                pass
+            try:
+                self._preview_worker.finished.disconnect(self._on_preview_worker_finished)
+            except TypeError:
+                pass
+            if self._preview_worker.isRunning():
+                self._preview_worker.wait(5500)
+        if self._preview_window is not None:
+            self._preview_window.force_close()
+            self._preview_window = None
         super().closeEvent(event)

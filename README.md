@@ -18,7 +18,7 @@
 
 1. Откройте страницу [**Releases**](https://github.com/DzhamshitovDanial/quote-app/releases/latest).
 2. Скачайте `FocusQuote-vX.Y.Z-windows.zip`.
-3. Распакуйте архив и запустите `FocusQuote.exe`.
+3. Распакуйте архив, запустите `FocusQuote.exe`, нажмите `⚙` и включите **«Автозапуск»**.
 
 > Первый запуск может показать предупреждение Windows SmartScreen
 > («Неизвестный издатель»), так как сборка не подписана сертификатом. Нажмите

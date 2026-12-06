@@ -66,3 +66,6 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "gui: GUI widget tests (run with QT_QPA_PLATFORM=offscreen)",
+]

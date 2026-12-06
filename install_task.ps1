@@ -1,6 +1,7 @@
-﻿param(
+param(
     [string]$PythonwPath = "",
-    [string]$TargetUser = ""
+    [string]$TargetUser = "",
+    [string]$ExePath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -8,9 +9,19 @@ $ErrorActionPreference = "Stop"
 $TaskName = "FocusQuote"
 $ScriptPath = Join-Path $PSScriptRoot "focus_popup.py"
 
-if (-not (Test-Path $ScriptPath)) {
-    Write-Error "Не найден основной скрипт: $ScriptPath"
-    exit 1
+function Resolve-ExePath {
+    param([string]$ProjectDir)
+
+    $candidates = @(
+        (Join-Path $ProjectDir "FocusQuote.exe"),
+        (Join-Path (Split-Path -Parent $ProjectDir) "FocusQuote.exe")
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return (Resolve-Path $candidate).Path
+        }
+    }
+    return $null
 }
 
 function Resolve-PythonwPath {
@@ -41,13 +52,33 @@ function Resolve-PythonwPath {
     return $null
 }
 
-if ([string]::IsNullOrWhiteSpace($PythonwPath) -or -not (Test-Path $PythonwPath)) {
-    $PythonwPath = Resolve-PythonwPath -ProjectDir $PSScriptRoot
+$UseExe = $false
+if (-not [string]::IsNullOrWhiteSpace($ExePath) -and (Test-Path $ExePath)) {
+    $ExePath = (Resolve-Path $ExePath).Path
+    $UseExe = $true
+}
+elseif (-not (Test-Path $ScriptPath)) {
+    $detectedExe = Resolve-ExePath -ProjectDir $PSScriptRoot
+    if ($detectedExe) {
+        $ExePath = $detectedExe
+        $UseExe = $true
+    }
 }
 
-if (-not $PythonwPath) {
-    Write-Error "Не удалось найти pythonw.exe. Убедитесь, что Python 3 установлен и доступен в PATH."
-    exit 1
+if (-not $UseExe) {
+    if (-not (Test-Path $ScriptPath)) {
+        Write-Error "Не найден ни FocusQuote.exe, ни основной скрипт: $ScriptPath"
+        exit 1
+    }
+
+    if ([string]::IsNullOrWhiteSpace($PythonwPath) -or -not (Test-Path $PythonwPath)) {
+        $PythonwPath = Resolve-PythonwPath -ProjectDir $PSScriptRoot
+    }
+
+    if (-not $PythonwPath) {
+        Write-Error "Не удалось найти pythonw.exe. Убедитесь, что Python 3 установлен и доступен в PATH."
+        exit 1
+    }
 }
 
 if ([string]::IsNullOrWhiteSpace($TargetUser)) {
@@ -91,16 +122,28 @@ try {
     $tWake.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[(Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1) or (Provider[@Name=''Microsoft-Windows-Kernel-Power''] and EventID=507)]]</Select></Query></QueryList>'
 
     $action = $td.Actions.Create(0)
-    $action.Path = $PythonwPath
-    $action.Arguments = "`"$ScriptPath`""
-    $action.WorkingDirectory = $PSScriptRoot
+    if ($UseExe) {
+        $action.Path = $ExePath
+        $action.Arguments = ""
+        $action.WorkingDirectory = Split-Path -Parent $ExePath
+    }
+    else {
+        $action.Path = $PythonwPath
+        $action.Arguments = "`"$ScriptPath`""
+        $action.WorkingDirectory = $PSScriptRoot
+    }
 
     $rootFolder = $svc.GetFolder("\")
     $rootFolder.RegisterTaskDefinition($TaskName, $td, 6, $null, $null, 3) | Out-Null
 
     Write-Host "Задача '$TaskName' успешно создана в Планировщике заданий Windows." -ForegroundColor Green
-    Write-Host "Интерпретатор: $PythonwPath"
-    Write-Host "Скрипт: $ScriptPath"
+    if ($UseExe) {
+        Write-Host "Приложение: $ExePath"
+    }
+    else {
+        Write-Host "Интерпретатор: $PythonwPath"
+        Write-Host "Скрипт: $ScriptPath"
+    }
 }
 catch {
     Write-Error "Не удалось зарегистрировать задачу '$TaskName'. Попробуйте запустить PowerShell от имени администратора. Детали: $_"

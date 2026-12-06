@@ -26,6 +26,9 @@ import focus_popup
         ("", 3.0, 3.0),
         (None, 3.0, 3.0),
         ("not-a-number", 3.0, 3.0),
+        ("inf", 3.0, 3.0),
+        ("-inf", 3.0, 3.0),
+        ("nan", 3.0, 3.0),
     ],
 )
 def test_parse_non_negative_float(raw, default, expected):
@@ -37,6 +40,11 @@ def test_parse_non_negative_float(raw, default, expected):
 # --------------------------------------------------------------------------- #
 def test_clean_ai_quote_strips_quotes_and_whitespace():
     assert focus_popup.clean_ai_quote('  "Привет   мир"  ') == "Привет мир"
+
+
+def test_clean_ai_quote_strips_numbering_and_markdown():
+    assert focus_popup.clean_ai_quote("1. **Закрой ленту.**") == "Закрой ленту."
+    assert focus_popup.clean_ai_quote("2) `Работай.`") == "Работай."
 
 
 def test_clean_ai_quote_rejects_empty():
@@ -117,6 +125,19 @@ def test_get_quote_uses_ai_when_available(monkeypatch):
     assert (text, is_ai) == ("AI QUOTE", True)
 
 
+def test_fetch_ai_quote_rejects_non_ascii_key(monkeypatch):
+    called = False
+
+    def fake_post(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("requests.post should not be called for non-ASCII keys")
+
+    monkeypatch.setattr(focus_popup.requests, "post", fake_post)
+    assert focus_popup.fetch_ai_quote("sk-ключ") is None
+    assert called is False
+
+
 # --------------------------------------------------------------------------- #
 # CLI argument parsing
 # --------------------------------------------------------------------------- #
@@ -137,3 +158,43 @@ def test_parse_args_flags():
 def test_version_string_present():
     assert isinstance(focus_popup.__version__, str)
     assert focus_popup.__version__.count(".") >= 1
+
+
+# --------------------------------------------------------------------------- #
+# GUI widget tests
+# --------------------------------------------------------------------------- #
+@pytest.mark.gui
+def test_focus_window_cooldown_blocks_close_until_forced(qtbot, monkeypatch):
+    monkeypatch.setattr(focus_popup.QApplication, "quit", lambda: None)
+    win = focus_popup.FocusQuoteWindow(
+        initial_quote="Закрой. Сделай. Потом смотри.",
+        initial_is_ai=False,
+        api_key="",
+        use_offline=True,
+        cooldown_sec=5.0,
+    )
+    qtbot.addWidget(win)
+    win.show()
+
+    assert win.close() is False
+    assert win.isVisible() is True
+
+    win.force_close()
+    assert win.isVisible() is False
+
+
+@pytest.mark.gui
+def test_focus_window_zero_cooldown_closes_immediately(qtbot, monkeypatch):
+    monkeypatch.setattr(focus_popup.QApplication, "quit", lambda: None)
+    win = focus_popup.FocusQuoteWindow(
+        initial_quote="Закрой. Сделай. Потом смотри.",
+        initial_is_ai=False,
+        api_key="",
+        use_offline=True,
+        cooldown_sec=0.0,
+    )
+    qtbot.addWidget(win)
+    win.show()
+
+    assert win.close() is True
+    assert win.isVisible() is False

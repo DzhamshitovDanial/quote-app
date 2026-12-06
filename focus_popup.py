@@ -6,10 +6,12 @@ import argparse
 import ctypes
 import html
 import json
+import math
 import os
 import random
 import re
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -55,13 +57,32 @@ from PyQt6.QtWidgets import (
 
 __version__ = "1.0.0"
 
-BASE_DIR = Path(__file__).resolve().parent
-QUOTES_FILE = BASE_DIR / "quotes.json"
-ASSETS_DIR = BASE_DIR / "assets"
-ICON_FILE = ASSETS_DIR / "icon.ico"
+def _resolve_resource_dir() -> Path:
+    """Return directory containing bundled read-only resources (quotes.json, assets, scripts)."""
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    return Path(__file__).resolve().parent
 
 
-def _resolve_state_dir() -> Path:
+def _resolve_app_dir() -> Path:
+    """Return the application directory (where the executable or script resides)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _is_dir_writable(path: Path) -> bool:
+    """Check whether files can be created inside the given directory."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".fq_probe_", delete=True):
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_state_dir(fallback_dir: Path | None = None) -> Path:
     """Return a writable directory for runtime state (last_quote.txt).
 
     Uses %LOCALAPPDATA%\\FocusQuote on Windows so the app keeps working when
@@ -76,10 +97,28 @@ def _resolve_state_dir() -> Path:
             return state_dir
         except OSError:
             pass
-    return BASE_DIR
+    return fallback_dir if fallback_dir is not None else _resolve_app_dir()
 
 
-STATE_DIR = _resolve_state_dir()
+def _resolve_config_dir(app_dir: Path, state_dir: Path) -> Path:
+    """Return writable directory for .env and user stickers."""
+    if getattr(sys, "frozen", False):
+        return app_dir if _is_dir_writable(app_dir) else state_dir
+    return app_dir
+
+
+RESOURCE_DIR = _resolve_resource_dir()
+APP_DIR = _resolve_app_dir()
+BASE_DIR = APP_DIR
+STATE_DIR = _resolve_state_dir(APP_DIR)
+CONFIG_DIR = _resolve_config_dir(APP_DIR, STATE_DIR)
+
+QUOTES_FILE = RESOURCE_DIR / "quotes.json"
+ASSETS_DIR = CONFIG_DIR / "assets"
+RESOURCE_ASSETS_DIR = RESOURCE_DIR / "assets"
+_bundled_icon = RESOURCE_ASSETS_DIR / "icon.ico"
+ICON_FILE = _bundled_icon if _bundled_icon.is_file() else (ASSETS_DIR / "icon.ico")
+ENV_FILE = CONFIG_DIR / ".env"
 LAST_QUOTE_FILE = STATE_DIR / "last_quote.txt"
 
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
@@ -93,7 +132,7 @@ SETTINGS_MUTEX_NAME = "Local\\FocusQuoteSettingsSingleInstanceMutex"
 EMERGENCY_QUOTES = [
     "Закрой. Сделай. Потом смотри.",
     "Ты сейчас создаёшь или потребляешь?",
-    "Дёшевый дофамин = дорогое сожаление.",
+    "Дешёвый дофамин = дорогое сожаление.",
 ]
 
 SYSTEM_PROMPT = (
@@ -114,39 +153,63 @@ USER_PROMPT_VARIATIONS = [
 
 
 def parse_non_negative_float(raw_value: str | None, default: float) -> float:
-    """Parse a float environment setting and clamp it to >= 0."""
+    """Parse a finite float environment setting and clamp it to >= 0."""
     if raw_value is None or not raw_value.strip():
         return default
     try:
-        return max(0.0, float(raw_value.strip()))
+        parsed = float(raw_value.strip())
     except ValueError:
         return default
+    if not math.isfinite(parsed):
+        return default
+    return max(0.0, parsed)
+
+
+def _get_kernel32():
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    return kernel32
+
+
+def try_acquire_single_instance_mutex(mutex_name: str = MUTEX_NAME) -> tuple[int | None, bool]:
+    """Try acquiring a Windows named mutex without exiting on contention."""
+    if sys.platform != "win32":
+        return None, True
+    kernel32 = _get_kernel32()
+    ctypes.set_last_error(0)
+    handle = kernel32.CreateMutexW(None, False, mutex_name)
+    if not handle:
+        return None, True
+    if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
+        kernel32.CloseHandle(handle)
+        return None, False
+    return int(handle), True
 
 
 def acquire_single_instance_mutex(mutex_name: str = MUTEX_NAME) -> int | None:
     """Acquire a Windows named mutex to prevent overlapping windows."""
-    if sys.platform != "win32":
-        return None
-    kernel32 = ctypes.windll.kernel32
-    handle = kernel32.CreateMutexW(None, False, mutex_name)
-    if not handle:
-        return None
-    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
-        kernel32.CloseHandle(handle)
+    handle, acquired = try_acquire_single_instance_mutex(mutex_name)
+    if not acquired:
         sys.exit(0)
-    return int(handle)
+    return handle
 
 
 def release_single_instance_mutex(handle: int | None) -> None:
     """Release the Windows named mutex handle on exit."""
     if handle and sys.platform == "win32":
-        ctypes.windll.kernel32.CloseHandle(handle)
+        _get_kernel32().CloseHandle(handle)
 
 
 def clean_ai_quote(raw_text: str) -> str | None:
     """Normalize and validate an AI-generated quote."""
     text = re.sub(r"\s+", " ", raw_text).strip()
-    text = text.strip("\"'«»„“”`—- ")
+    text = re.sub(r"^\d+[.)]\s+", "", text)
+    text = text.strip("\"'«»„“”`*•—- ")
     if not text or len(text) > 160:
         return None
     return text
@@ -154,7 +217,7 @@ def clean_ai_quote(raw_text: str) -> str | None:
 
 def fetch_ai_quote(api_key: str) -> str | None:
     """Fetch a single quote from DeepSeek API with a 4.0s timeout."""
-    if not api_key:
+    if not api_key or not api_key.isascii():
         return None
 
     headers = {
@@ -176,7 +239,7 @@ def fetch_ai_quote(api_key: str) -> str | None:
             DEEPSEEK_API_URL,
             headers=headers,
             json=payload,
-            timeout=API_TIMEOUT_SEC,
+            timeout=(2.5, API_TIMEOUT_SEC),
         )
         if response.status_code != 200:
             return None
@@ -275,31 +338,36 @@ def build_gear_icon(color: str = "#FAFAFA", size: int = 36) -> QIcon:
 
 def load_rounded_sticker(max_width: int = 424, max_height: int = 120, radius: int = 10) -> QPixmap | None:
     """Load optional assets/sticker.png or sticker.jpg with rounded corners."""
-    for filename in ("sticker.png", "sticker.jpg"):
-        path = ASSETS_DIR / filename
-        if not path.is_file():
-            continue
-        pixmap = QPixmap(str(path))
-        if pixmap.isNull():
-            continue
+    search_dirs = [ASSETS_DIR]
+    if RESOURCE_ASSETS_DIR != ASSETS_DIR:
+        search_dirs.append(RESOURCE_ASSETS_DIR)
 
-        scaled = pixmap.scaled(
-            max_width,
-            max_height,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-        rounded = QPixmap(scaled.size())
-        rounded.fill(Qt.GlobalColor.transparent)
+    for directory in search_dirs:
+        for filename in ("sticker.png", "sticker.jpg"):
+            path = directory / filename
+            if not path.is_file():
+                continue
+            pixmap = QPixmap(str(path))
+            if pixmap.isNull():
+                continue
 
-        painter = QPainter(rounded)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        clip_path = QPainterPath()
-        clip_path.addRoundedRect(0.0, 0.0, float(scaled.width()), float(scaled.height()), float(radius), float(radius))
-        painter.setClipPath(clip_path)
-        painter.drawPixmap(0, 0, scaled)
-        painter.end()
-        return rounded
+            scaled = pixmap.scaled(
+                max_width,
+                max_height,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            rounded = QPixmap(scaled.size())
+            rounded.fill(Qt.GlobalColor.transparent)
+
+            painter = QPainter(rounded)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            clip_path = QPainterPath()
+            clip_path.addRoundedRect(0.0, 0.0, float(scaled.width()), float(scaled.height()), float(radius), float(radius))
+            painter.setClipPath(clip_path)
+            painter.drawPixmap(0, 0, scaled)
+            painter.end()
+            return rounded
     return None
 
 
@@ -336,17 +404,21 @@ class FocusQuoteWindow(QWidget):
         use_offline: bool,
         cooldown_sec: float,
         on_open_settings: Callable[[], None] | None = None,
+        on_mutex_handoff: Callable[[], bool] | None = None,
     ) -> None:
         super().__init__()
         self._api_key = api_key
         self._use_offline = use_offline
         self._cooldown_sec = max(0.0, cooldown_sec)
         self._on_open_settings = on_open_settings
+        self._on_mutex_handoff = on_mutex_handoff
         self._opening_settings = False
+        self._force_close = False
         self._can_close = self._cooldown_sec <= 0.0
         self._drag_offset: QPoint | None = None
         self._worker: QuoteWorker | None = None
         self._cooldown_start = time.monotonic()
+        self._fade_in_anim: QPropertyAnimation | None = None
         self._fade_out_anim: QVariantAnimation | None = None
 
         self._setup_window()
@@ -569,7 +641,7 @@ class FocusQuoteWindow(QWidget):
         cooldown_outer.addWidget(self.progress_bar, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.cooldown_label = QLabel(self.cooldown_row)
-        self.cooldown_label.setFixedWidth(28)
+        self.cooldown_label.setMinimumWidth(36)
         self.cooldown_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.cooldown_label.setStyleSheet(
             "font-family: 'Segoe UI';"
@@ -724,9 +796,19 @@ class FocusQuoteWindow(QWidget):
         if self._can_close:
             self.close()
 
+    def force_close(self) -> None:
+        """Close the window bypassing the cooldown guard (used for preview/settings handoff)."""
+        self._force_close = True
+        self.close()
+
     def _on_settings_clicked(self) -> None:
         if self._on_open_settings is not None:
             self._on_open_settings()
+            return
+
+        if self._on_mutex_handoff is not None and not self._on_mutex_handoff():
+            self._force_close = True
+            self.close()
             return
 
         from settings_window import SettingsWindow
@@ -735,6 +817,7 @@ class FocusQuoteWindow(QWidget):
         app = QApplication.instance()
         if app is not None:
             app._focusquote_settings_window = settings_win  # type: ignore[attr-defined]
+        self._force_close = True
         self._opening_settings = True
         settings_win.show_with_fade()
         self.close()
@@ -800,10 +883,27 @@ class FocusQuoteWindow(QWidget):
         super().mouseReleaseEvent(event)
 
     def closeEvent(self, event) -> None:
+        if not self._can_close and not self._force_close:
+            event.ignore()
+            return
+
         self._clock_timer.stop()
         self._cooldown_timer.stop()
-        if self._worker is not None and self._worker.isRunning():
-            self._worker.wait(1500)
+        if self._fade_in_anim is not None:
+            self._fade_in_anim.stop()
+        if self._fade_out_anim is not None:
+            self._fade_out_anim.stop()
+        if self._worker is not None:
+            try:
+                self._worker.quote_ready.disconnect(self._on_quote_refreshed)
+            except TypeError:
+                pass
+            try:
+                self._worker.finished.disconnect(self._on_worker_finished)
+            except TypeError:
+                pass
+            if self._worker.isRunning():
+                self._worker.wait(5500)
         super().closeEvent(event)
         if not self._opening_settings and self._on_open_settings is None:
             QApplication.quit()
@@ -836,11 +936,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main() -> int:
-    load_dotenv(BASE_DIR / ".env", override=False)
+    load_dotenv(ENV_FILE, override=False)
     args = parse_args()
 
     mutex_name = SETTINGS_MUTEX_NAME if args.settings else MUTEX_NAME
-    mutex_handle = acquire_single_instance_mutex(mutex_name)
+    active_mutex: list[int | None] = [acquire_single_instance_mutex(mutex_name)]
+
+    def _handoff_to_settings_mutex() -> bool:
+        settings_handle, acquired = try_acquire_single_instance_mutex(SETTINGS_MUTEX_NAME)
+        if not acquired:
+            return False
+        old_handle = active_mutex[0]
+        active_mutex[0] = settings_handle
+        release_single_instance_mutex(old_handle)
+        return True
+
     try:
         app = QApplication(sys.argv)
         app.setQuitOnLastWindowClosed(True)
@@ -871,11 +981,12 @@ def main() -> int:
             api_key=api_key,
             use_offline=args.offline,
             cooldown_sec=cooldown_sec,
+            on_mutex_handoff=_handoff_to_settings_mutex,
         )
         window.show_with_fade()
         return app.exec()
     finally:
-        release_single_instance_mutex(mutex_handle)
+        release_single_instance_mutex(active_mutex[0])
 
 
 if __name__ == "__main__":
