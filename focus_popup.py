@@ -1,0 +1,853 @@
+"""FocusQuote — компактное всплывающее окно против прокрастинации для Windows 11."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import html
+import json
+import os
+import random
+import re
+import sys
+import time
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
+from PyQt6.QtCore import (
+    QEasingCurve,
+    QPoint,
+    QPropertyAnimation,
+    QRectF,
+    QSize,
+    Qt,
+    QThread,
+    QTimer,
+    QVariantAnimation,
+    pyqtSignal,
+)
+from PyQt6.QtGui import (
+    QColor,
+    QCursor,
+    QGuiApplication,
+    QIcon,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+QUOTES_FILE = BASE_DIR / "quotes.json"
+LAST_QUOTE_FILE = BASE_DIR / "last_quote.txt"
+ASSETS_DIR = BASE_DIR / "assets"
+ICON_FILE = ASSETS_DIR / "icon.ico"
+
+DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
+DEEPSEEK_MODEL = "deepseek-chat"
+API_TIMEOUT_SEC = 4.0
+
+ERROR_ALREADY_EXISTS = 183
+MUTEX_NAME = "Local\\FocusQuoteSingleInstanceMutex"
+SETTINGS_MUTEX_NAME = "Local\\FocusQuoteSettingsSingleInstanceMutex"
+
+EMERGENCY_QUOTES = [
+    "Закрой. Сделай. Потом смотри.",
+    "Ты сейчас создаёшь или потребляешь?",
+    "Дёшевый дофамин = дорогое сожаление.",
+]
+
+SYSTEM_PROMPT = (
+    "Ты генератор жёстких, отрезвляющих антипрокрастинационных фраз на русском языке. "
+    "Сгенерируй ровно 1 очень жёсткую, отрезвляющую фразу или вопрос против прокрастинации, "
+    "TikTok, Reels, Shorts и бесцельного скролла. "
+    "Требования: максимум 10 слов. Иногда короткая и резкая (3–5 слов), иногда чуть длиннее (6–10 слов). "
+    "Без воды, без банальной мотивации вроде «верь в себя» или «ты сможешь», "
+    "без кавычек, без эмодзи, без нумерации и без пояснений. Выведи только саму фразу."
+)
+
+USER_PROMPT_VARIATIONS = [
+    "Сгенерируй короткий жёсткий вопрос-триггер на 3–6 слов, который мгновенно ломает автопилот.",
+    "Сгенерируй развёрнутый жёсткий вопрос на 7–10 слов про цену потерянного внимания.",
+    "Сгенерируй короткую жёсткую команду или факт на 2–5 слов против скролла.",
+    "Сгенерируй жёсткое отрезвляющее наблюдение на 7–10 слов о дешёвом дофамине и прокрастинации.",
+]
+
+
+def parse_non_negative_float(raw_value: str | None, default: float) -> float:
+    """Parse a float environment setting and clamp it to >= 0."""
+    if raw_value is None or not raw_value.strip():
+        return default
+    try:
+        return max(0.0, float(raw_value.strip()))
+    except ValueError:
+        return default
+
+
+def acquire_single_instance_mutex(mutex_name: str = MUTEX_NAME) -> int | None:
+    """Acquire a Windows named mutex to prevent overlapping windows."""
+    if sys.platform != "win32":
+        return None
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.CreateMutexW(None, False, mutex_name)
+    if not handle:
+        return None
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        kernel32.CloseHandle(handle)
+        sys.exit(0)
+    return int(handle)
+
+
+def release_single_instance_mutex(handle: int | None) -> None:
+    """Release the Windows named mutex handle on exit."""
+    if handle and sys.platform == "win32":
+        ctypes.windll.kernel32.CloseHandle(handle)
+
+
+def clean_ai_quote(raw_text: str) -> str | None:
+    """Normalize and validate an AI-generated quote."""
+    text = re.sub(r"\s+", " ", raw_text).strip()
+    text = text.strip("\"'«»„“”`—- ")
+    if not text or len(text) > 160:
+        return None
+    return text
+
+
+def fetch_ai_quote(api_key: str) -> str | None:
+    """Fetch a single quote from DeepSeek API with a 4.0s timeout."""
+    if not api_key:
+        return None
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": DEEPSEEK_MODEL,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": random.choice(USER_PROMPT_VARIATIONS)},
+        ],
+        "temperature": 1.1,
+        "max_tokens": 60,
+    }
+
+    try:
+        response = requests.post(
+            DEEPSEEK_API_URL,
+            headers=headers,
+            json=payload,
+            timeout=API_TIMEOUT_SEC,
+        )
+        if response.status_code != 200:
+            return None
+        data = response.json()
+        content = data["choices"][0]["message"]["content"]
+        if not isinstance(content, str):
+            return None
+        return clean_ai_quote(content)
+    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def load_local_quotes() -> list[str]:
+    """Load local fallback quotes from quotes.json."""
+    try:
+        raw = json.loads(QUOTES_FILE.read_text(encoding="utf-8"))
+        if isinstance(raw, list):
+            quotes = [str(item).strip() for item in raw if str(item).strip()]
+            if quotes:
+                return quotes
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        pass
+    return list(EMERGENCY_QUOTES)
+
+
+def get_offline_quote() -> str:
+    """Pick a random local quote without repeating the previous one."""
+    quotes = load_local_quotes()
+    last_idx: int | None = None
+
+    try:
+        raw_idx = LAST_QUOTE_FILE.read_text(encoding="utf-8").strip()
+        if raw_idx:
+            parsed = int(raw_idx)
+            if 0 <= parsed < len(quotes):
+                last_idx = parsed
+    except (OSError, ValueError):
+        last_idx = None
+
+    candidates = [idx for idx in range(len(quotes)) if idx != last_idx]
+    chosen_idx = random.choice(candidates) if candidates else 0
+
+    try:
+        LAST_QUOTE_FILE.write_text(str(chosen_idx), encoding="utf-8")
+    except OSError:
+        pass
+
+    return quotes[chosen_idx]
+
+
+def get_quote(
+    api_key: str,
+    use_offline: bool = False,
+    wake_delay: float = 0.0,
+) -> tuple[str, bool]:
+    """Return (quote_text, is_ai), falling back to local quotes on any failure."""
+    if not use_offline and api_key:
+        if wake_delay > 0:
+            time.sleep(wake_delay)
+        ai_quote = fetch_ai_quote(api_key)
+        if ai_quote:
+            return ai_quote, True
+    return get_offline_quote(), False
+
+
+def build_gear_icon(color: str = "#FAFAFA", size: int = 36) -> QIcon:
+    """Render a crisp monochrome gear icon to avoid Windows color emoji fallback."""
+    import math
+
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    cx = size / 2.0
+    cy = size / 2.0
+    ring_r = size * 0.25
+    tooth_len = size * 0.11
+
+    pen = QPen(QColor(color), max(2.2, size * 0.085), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QRectF(cx - ring_r, cy - ring_r, ring_r * 2, ring_r * 2))
+
+    for i in range(8):
+        angle = math.radians(i * 45.0)
+        x1 = cx + math.cos(angle) * (ring_r + size * 0.03)
+        y1 = cy + math.sin(angle) * (ring_r + size * 0.03)
+        x2 = cx + math.cos(angle) * (ring_r + tooth_len)
+        y2 = cy + math.sin(angle) * (ring_r + tooth_len)
+        painter.drawLine(QPoint(round(x1), round(y1)), QPoint(round(x2), round(y2)))
+
+    painter.end()
+    return QIcon(pixmap)
+
+
+def load_rounded_sticker(max_width: int = 424, max_height: int = 120, radius: int = 10) -> QPixmap | None:
+    """Load optional assets/sticker.png or sticker.jpg with rounded corners."""
+    for filename in ("sticker.png", "sticker.jpg"):
+        path = ASSETS_DIR / filename
+        if not path.is_file():
+            continue
+        pixmap = QPixmap(str(path))
+        if pixmap.isNull():
+            continue
+
+        scaled = pixmap.scaled(
+            max_width,
+            max_height,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        rounded = QPixmap(scaled.size())
+        rounded.fill(Qt.GlobalColor.transparent)
+
+        painter = QPainter(rounded)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        clip_path = QPainterPath()
+        clip_path.addRoundedRect(0.0, 0.0, float(scaled.width()), float(scaled.height()), float(radius), float(radius))
+        painter.setClipPath(clip_path)
+        painter.drawPixmap(0, 0, scaled)
+        painter.end()
+        return rounded
+    return None
+
+
+class QuoteWorker(QThread):
+    """Background worker for refreshing quotes without freezing the UI."""
+
+    quote_ready = pyqtSignal(str, bool)
+
+    def __init__(self, api_key: str, use_offline: bool) -> None:
+        super().__init__()
+        self._api_key = api_key
+        self._use_offline = use_offline
+
+    def run(self) -> None:
+        quote_text, is_ai = get_quote(
+            self._api_key,
+            use_offline=self._use_offline,
+            wake_delay=0.0,
+        )
+        self.quote_ready.emit(quote_text, is_ai)
+
+
+class FocusQuoteWindow(QWidget):
+    """Frameless dark-minimalist popup card centered on the active monitor."""
+
+    SHADOW_MARGIN = 28
+    CARD_WIDTH = 480
+
+    def __init__(
+        self,
+        initial_quote: str,
+        initial_is_ai: bool,
+        api_key: str,
+        use_offline: bool,
+        cooldown_sec: float,
+        on_open_settings: Callable[[], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self._api_key = api_key
+        self._use_offline = use_offline
+        self._cooldown_sec = max(0.0, cooldown_sec)
+        self._on_open_settings = on_open_settings
+        self._opening_settings = False
+        self._can_close = self._cooldown_sec <= 0.0
+        self._drag_offset: QPoint | None = None
+        self._worker: QuoteWorker | None = None
+        self._cooldown_start = time.monotonic()
+        self._fade_out_anim: QVariantAnimation | None = None
+
+        self._setup_window()
+        self._build_ui()
+        self._apply_quote(initial_quote, initial_is_ai)
+        self._update_time_label()
+        self._setup_timers()
+        self.center_on_active_monitor()
+
+    def _setup_window(self) -> None:
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setWindowTitle("FocusQuote")
+
+    def _build_ui(self) -> None:
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(
+            self.SHADOW_MARGIN,
+            self.SHADOW_MARGIN,
+            self.SHADOW_MARGIN,
+            self.SHADOW_MARGIN,
+        )
+        outer_layout.setSpacing(0)
+
+        self.card = QFrame(self)
+        self.card.setObjectName("card")
+        self.card.setFixedWidth(self.CARD_WIDTH)
+        self.card.setStyleSheet(
+            "#card {"
+            "  background-color: #18181B;"
+            "  border: 1px solid #27272A;"
+            "  border-radius: 16px;"
+            "}"
+        )
+
+        shadow = QGraphicsDropShadowEffect(self.card)
+        shadow.setBlurRadius(36)
+        shadow.setOffset(0, 12)
+        shadow.setColor(QColor(0, 0, 0, 150))
+        self.card.setGraphicsEffect(shadow)
+        outer_layout.addWidget(self.card)
+
+        card_layout = QVBoxLayout(self.card)
+        card_layout.setContentsMargins(0, 0, 0, 0)
+        card_layout.setSpacing(0)
+
+        # 1. Header
+        header_widget = QWidget(self.card)
+        header_layout = QHBoxLayout(header_widget)
+        header_layout.setContentsMargins(28, 18, 28, 18)
+        header_layout.setSpacing(8)
+
+        self.status_dot = QFrame(header_widget)
+        self.status_dot.setFixedSize(8, 8)
+        header_layout.addWidget(self.status_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.status_label = QLabel(header_widget)
+        self.status_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 12px;"
+            "font-weight: 600;"
+            "letter-spacing: 1.2px;"
+            "color: #A1A1AA;"
+            "background: transparent;"
+            "border: none;"
+        )
+        header_layout.addWidget(self.status_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        header_layout.addStretch(1)
+
+        self.time_label = QLabel(header_widget)
+        self.time_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 14px;"
+            "font-weight: 400;"
+            "color: #71717A;"
+            "background: transparent;"
+            "border: none;"
+        )
+        header_layout.addWidget(self.time_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        card_layout.addWidget(header_widget)
+
+        # 2. Divider
+        divider = QFrame(self.card)
+        divider.setFixedHeight(1)
+        divider.setStyleSheet("background-color: #27272A; border: none;")
+        card_layout.addWidget(divider)
+
+        # 3. Main Body
+        body_widget = QWidget(self.card)
+        body_layout = QVBoxLayout(body_widget)
+        body_layout.setContentsMargins(28, 28, 28, 24)
+        body_layout.setSpacing(0)
+
+        sticker_pixmap = load_rounded_sticker()
+        self.sticker_label = QLabel(body_widget)
+        self.sticker_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.sticker_label.setStyleSheet("background: transparent; border: none;")
+        if sticker_pixmap is not None:
+            self.sticker_label.setPixmap(sticker_pixmap)
+            body_layout.addWidget(self.sticker_label)
+            body_layout.addSpacing(18)
+        else:
+            self.sticker_label.hide()
+
+        self.quote_label = QLabel(body_widget)
+        self.quote_label.setWordWrap(True)
+        self.quote_label.setTextFormat(Qt.TextFormat.RichText)
+        self.quote_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.quote_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 26px;"
+            "font-weight: 700;"
+            "color: #FAFAFA;"
+            "background: transparent;"
+            "border: none;"
+        )
+        body_layout.addWidget(self.quote_label)
+        body_layout.addSpacing(10)
+
+        self.source_label = QLabel(body_widget)
+        self.source_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.source_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 13px;"
+            "font-weight: 400;"
+            "color: #71717A;"
+            "background: transparent;"
+            "border: none;"
+        )
+        body_layout.addWidget(self.source_label)
+        body_layout.addSpacing(24)
+
+        # 4. Bottom Button Bar
+        buttons_layout = QHBoxLayout()
+        buttons_layout.setContentsMargins(0, 0, 0, 0)
+        buttons_layout.setSpacing(8)
+
+        icon_btn_style = (
+            "QPushButton {"
+            "  background-color: transparent;"
+            "  border: 1px solid #2E2E32;"
+            "  border-radius: 10px;"
+            "  color: #FAFAFA;"
+            "  font-family: 'Segoe UI';"
+            "  font-size: 18px;"
+            "}"
+            "QPushButton:hover {"
+            "  background-color: #27272A;"
+            "}"
+            "QPushButton:pressed {"
+            "  background-color: #3F3F46;"
+            "}"
+            "QPushButton:disabled {"
+            "  color: #52525B;"
+            "  border-color: #27272A;"
+            "}"
+        )
+
+        self.refresh_btn = QPushButton("↻", body_widget)
+        self.refresh_btn.setFixedSize(44, 44)
+        self.refresh_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.refresh_btn.setToolTip("Другая цитата")
+        self.refresh_btn.setStyleSheet(icon_btn_style)
+        self.refresh_btn.clicked.connect(self._on_refresh_clicked)
+        buttons_layout.addWidget(self.refresh_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.settings_btn = QPushButton(body_widget)
+        self.settings_btn.setFixedSize(44, 44)
+        self.settings_btn.setIcon(build_gear_icon("#FAFAFA"))
+        self.settings_btn.setIconSize(QSize(18, 18))
+        self.settings_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.settings_btn.setToolTip("Настройки")
+        self.settings_btn.setStyleSheet(icon_btn_style)
+        self.settings_btn.clicked.connect(self._on_settings_clicked)
+        buttons_layout.addWidget(self.settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        buttons_layout.addStretch(1)
+
+        self.action_btn = QPushButton("За работу [Esc]", body_widget)
+        self.action_btn.setFixedHeight(44)
+        self.action_btn.setAutoDefault(False)
+        self.action_btn.setDefault(False)
+        self.action_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.action_btn.clicked.connect(self._on_action_clicked)
+        buttons_layout.addWidget(self.action_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        body_layout.addLayout(buttons_layout)
+
+        # 5. Cooldown Progress Bar Row
+        self.cooldown_row = QWidget(body_widget)
+        self.cooldown_row.setStyleSheet("background: transparent; border: none;")
+        cooldown_outer = QHBoxLayout(self.cooldown_row)
+        cooldown_outer.setContentsMargins(0, 16, 0, 0)
+        cooldown_outer.setSpacing(8)
+        cooldown_outer.addStretch(1)
+
+        self.progress_bar = QProgressBar(self.cooldown_row)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setRange(0, 1000)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setFixedSize(130, 4)
+        self.progress_bar.setStyleSheet(
+            "QProgressBar {"
+            "  background-color: #27272A;"
+            "  border: none;"
+            "  border-radius: 2px;"
+            "}"
+            "QProgressBar::chunk {"
+            "  background-color: #FAFAFA;"
+            "  border-radius: 2px;"
+            "}"
+        )
+        cooldown_outer.addWidget(self.progress_bar, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.cooldown_label = QLabel(self.cooldown_row)
+        self.cooldown_label.setFixedWidth(28)
+        self.cooldown_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.cooldown_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 11px;"
+            "color: #71717A;"
+            "background: transparent;"
+            "border: none;"
+        )
+        cooldown_outer.addWidget(self.cooldown_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        cooldown_outer.addStretch(1)
+
+        body_layout.addWidget(self.cooldown_row)
+        if self._cooldown_sec <= 0.0:
+            self.cooldown_row.hide()
+
+        card_layout.addWidget(body_widget)
+        self._apply_action_button_state()
+
+    def _apply_action_button_state(self) -> None:
+        if self._can_close:
+            self.action_btn.setEnabled(True)
+            self.action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.action_btn.setStyleSheet(
+                "QPushButton {"
+                "  background-color: #FAFAFA;"
+                "  color: #09090B;"
+                "  border: none;"
+                "  border-radius: 22px;"
+                "  padding: 0 24px;"
+                "  font-family: 'Segoe UI';"
+                "  font-size: 14px;"
+                "  font-weight: 700;"
+                "}"
+                "QPushButton:hover {"
+                "  background-color: #E4E4E7;"
+                "}"
+                "QPushButton:pressed {"
+                "  background-color: #D4D4D8;"
+                "}"
+            )
+        else:
+            self.action_btn.setEnabled(False)
+            self.action_btn.setCursor(Qt.CursorShape.ArrowCursor)
+            self.action_btn.setStyleSheet(
+                "QPushButton {"
+                "  background-color: #3F3F46;"
+                "  color: #A1A1AA;"
+                "  border: none;"
+                "  border-radius: 22px;"
+                "  padding: 0 24px;"
+                "  font-family: 'Segoe UI';"
+                "  font-size: 14px;"
+                "  font-weight: 700;"
+                "}"
+            )
+
+    def _setup_timers(self) -> None:
+        self._clock_timer = QTimer(self)
+        self._clock_timer.setInterval(15_000)
+        self._clock_timer.timeout.connect(self._update_time_label)
+        self._clock_timer.start()
+
+        self._cooldown_timer = QTimer(self)
+        self._cooldown_timer.setInterval(16)
+        self._cooldown_timer.timeout.connect(self._tick_cooldown)
+
+        if self._cooldown_sec > 0.0:
+            self._cooldown_start = time.monotonic()
+            self._tick_cooldown()
+            self._cooldown_timer.start()
+
+    def _update_time_label(self) -> None:
+        self.time_label.setText(datetime.now().strftime("%H:%M"))
+
+    def _tick_cooldown(self) -> None:
+        elapsed = time.monotonic() - self._cooldown_start
+        if elapsed >= self._cooldown_sec:
+            self._cooldown_timer.stop()
+            self.progress_bar.setValue(1000)
+            self.cooldown_label.setText("0 с")
+            self._can_close = True
+            self._apply_action_button_state()
+            self._fade_out_cooldown_row()
+            return
+
+        progress = int((elapsed / self._cooldown_sec) * 1000)
+        remaining_sec = max(1, int((self._cooldown_sec - elapsed) + 0.999))
+        self.progress_bar.setValue(min(1000, max(0, progress)))
+        self.cooldown_label.setText(f"{remaining_sec} с")
+
+    def _fade_out_cooldown_row(self) -> None:
+        anim = QVariantAnimation(self)
+        anim.setDuration(200)
+        anim.setStartValue(1.0)
+        anim.setEndValue(0.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.valueChanged.connect(self._set_cooldown_visual_alpha)
+        anim.start()
+        self._fade_out_anim = anim
+
+    def _set_cooldown_visual_alpha(self, alpha: float) -> None:
+        a = max(0, min(255, int(round(float(alpha) * 255))))
+        self.progress_bar.setStyleSheet(
+            "QProgressBar {"
+            f"  background-color: rgba(39, 39, 42, {a});"
+            "  border: none;"
+            "  border-radius: 2px;"
+            "}"
+            "QProgressBar::chunk {"
+            f"  background-color: rgba(250, 250, 250, {a});"
+            "  border-radius: 2px;"
+            "}"
+        )
+        self.cooldown_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 11px;"
+            f"color: rgba(113, 113, 122, {a});"
+            "background: transparent;"
+            "border: none;"
+        )
+
+    def _apply_quote(self, quote_text: str, is_ai: bool) -> None:
+        dot_color = "#22C55E" if is_ai else "#F59E0B"
+        status_text = "AI FOCUS" if is_ai else "FOCUS CHECK"
+        source_text = "DeepSeek · фокус-проверка" if is_ai else "Офлайн · фокус-проверка"
+
+        self.status_dot.setStyleSheet(
+            f"background-color: {dot_color}; border-radius: 4px; border: none;"
+        )
+        self.status_label.setText(status_text)
+        self.source_label.setText(source_text)
+        escaped = html.escape(quote_text)
+        self.quote_label.setText(f'<div style="line-height: 132%;">{escaped}</div>')
+
+    def _on_refresh_clicked(self) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self.refresh_btn.setEnabled(False)
+        self._worker = QuoteWorker(self._api_key, self._use_offline)
+        self._worker.quote_ready.connect(self._on_quote_refreshed)
+        self._worker.finished.connect(self._on_worker_finished)
+        self._worker.start()
+
+    def _on_quote_refreshed(self, quote_text: str, is_ai: bool) -> None:
+        self._apply_quote(quote_text, is_ai)
+        self.center_on_active_monitor()
+
+    def _on_worker_finished(self) -> None:
+        self.refresh_btn.setEnabled(True)
+
+    def _on_action_clicked(self) -> None:
+        if self._can_close:
+            self.close()
+
+    def _on_settings_clicked(self) -> None:
+        if self._on_open_settings is not None:
+            self._on_open_settings()
+            return
+
+        from settings_window import SettingsWindow
+
+        settings_win = SettingsWindow()
+        app = QApplication.instance()
+        if app is not None:
+            app._focusquote_settings_window = settings_win  # type: ignore[attr-defined]
+        self._opening_settings = True
+        settings_win.show_with_fade()
+        self.close()
+
+    def center_on_active_monitor(self) -> None:
+        """Adjust window size to content and center on the monitor under the cursor."""
+        self.adjustSize()
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        geometry = screen.availableGeometry()
+        x = geometry.x() + (geometry.width() - self.width()) // 2
+        y = geometry.y() + (geometry.height() - self.height()) // 2
+        self.move(x, y)
+
+    def show_with_fade(self) -> None:
+        """Display the window with a smooth ~200ms fade-in animation."""
+        self.setWindowOpacity(0.0)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.setFocus()
+
+        self._fade_in_anim = QPropertyAnimation(self, b"windowOpacity", self)
+        self._fade_in_anim.setDuration(200)
+        self._fade_in_anim.setStartValue(0.0)
+        self._fade_in_anim.setEndValue(1.0)
+        self._fade_in_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._fade_in_anim.start()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (
+            Qt.Key.Key_Escape,
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Enter,
+            Qt.Key.Key_Space,
+        ):
+            if self._can_close:
+                self.close()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            self.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = None
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def closeEvent(self, event) -> None:
+        self._clock_timer.stop()
+        self._cooldown_timer.stop()
+        if self._worker is not None and self._worker.isRunning():
+            self._worker.wait(1500)
+        super().closeEvent(event)
+        if not self._opening_settings and self._on_open_settings is None:
+            QApplication.quit()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="FocusQuote anti-procrastination popup")
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Force offline quote mode without calling DeepSeek API",
+    )
+    parser.add_argument(
+        "--no-delay",
+        action="store_true",
+        help="Skip WAKE_DELAY_SEC before fetching the quote",
+    )
+    parser.add_argument(
+        "--settings",
+        action="store_true",
+        help="Open the FocusQuote settings window",
+    )
+    return parser.parse_args(argv)
+
+
+def main() -> int:
+    load_dotenv(BASE_DIR / ".env", override=False)
+    args = parse_args()
+
+    mutex_name = SETTINGS_MUTEX_NAME if args.settings else MUTEX_NAME
+    mutex_handle = acquire_single_instance_mutex(mutex_name)
+    try:
+        app = QApplication(sys.argv)
+        app.setQuitOnLastWindowClosed(True)
+        if ICON_FILE.is_file():
+            app.setWindowIcon(QIcon(str(ICON_FILE)))
+
+        if args.settings:
+            from settings_window import SettingsWindow
+
+            settings_window = SettingsWindow()
+            settings_window.show_with_fade()
+            return app.exec()
+
+        api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+        cooldown_sec = parse_non_negative_float(os.getenv("COOLDOWN_SEC"), 3.0)
+        wake_delay_sec = parse_non_negative_float(os.getenv("WAKE_DELAY_SEC"), 2.0)
+
+        effective_delay = 0.0 if (args.no_delay or args.offline or not api_key) else wake_delay_sec
+        initial_quote, initial_is_ai = get_quote(
+            api_key=api_key,
+            use_offline=args.offline,
+            wake_delay=effective_delay,
+        )
+
+        window = FocusQuoteWindow(
+            initial_quote=initial_quote,
+            initial_is_ai=initial_is_ai,
+            api_key=api_key,
+            use_offline=args.offline,
+            cooldown_sec=cooldown_sec,
+        )
+        window.show_with_fade()
+        return app.exec()
+    finally:
+        release_single_instance_mutex(mutex_handle)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
