@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FocusQuote — отрезвляющая карточка против прокрастинации</title>
+    <meta name="description"
+        content="FocusQuote — лёгкое приложение для Windows 11, которое при входе, разблокировке и выходе из сна показывает жёсткую фразу против прокрастинации и бесконечного скролла." />
+    <meta property="og:title" content="FocusQuote" />
+    <meta property="og:description" content="Отрезвляющая карточка против прокрастинации для Windows 11." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="assets/icon.ico" />
+    <style>
+        :root {
+            --bg: #09090B;
+            --card: #18181B;
+            --card-2: #1F1F23;
+            --border: #27272A;
+            --text: #FAFAFA;
+            --muted: #A1A1AA;
+            --dim: #71717A;
+            --green: #22C55E;
+            --amber: #F59E0B;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .wrap {
+            max-width: 1040px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Nav */
+        header.nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(12px);
+            background: rgba(9, 9, 11, 0.72);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .brand .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 12px var(--green);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 22px;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .nav-links a:hover {
+            color: var(--text);
+        }
+
+        @media (max-width: 640px) {
+            .nav-links {
+                display: none;
+            }
+        }
+
+        /* Hero */
+        .hero {
+            padding: 96px 0 72px;
+            text-align: center;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            background: var(--card);
+            padding: 6px 14px;
+            border-radius: 999px;
+            margin-bottom: 28px;
+        }
+
+        .badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+        }
+
+        h1 {
+            font-size: clamp(38px, 7vw, 68px);
+            line-height: 1.05;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            margin-bottom: 22px;
+        }
+
+        h1 .accent {
+            color: var(--dim);
+        }
+
+        .lead {
+            font-size: clamp(16px, 2.2vw, 20px);
+            color: var(--muted);
+            max-width: 640px;
+            margin: 0 auto 40px;
+        }
+
+        .cta-row {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 28px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 15px;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s ease;
+            border: 1px solid transparent;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            background: var(--text);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover {
+            background: #E4E4E7;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text);
+            border-color: #2E2E32;
+        }
+
+        .btn-ghost:hover {
+            background: var(--card);
+        }
+
+        .meta {
+            margin-top: 22px;
+            font-size: 13px;
+            color: var(--dim);
+        }
+
+        /* Preview card */
+        .preview {
+            padding: 24px 0 80px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .quote-card {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        }
+
+        .qc-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 18px 28px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .qc-header .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--amber);
+        }
+
+        .qc-header .label {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+            color: var(--muted);
+        }
+
+        .qc-header .time {
+            margin-left: auto;
+            font-size: 14px;
+            color: var(--dim);
+        }
+
+        .qc-body {
+            padding: 28px;
+        }
+
+        .qc-quote {
+            font-size: 26px;
+            font-weight: 700;
+            line-height: 1.32;
+            margin-bottom: 10px;
+        }
+
+        .qc-source {
+            font-size: 13px;
+            color: var(--dim);
+            margin-bottom: 24px;
+        }
+
+        .qc-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .qc-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            border: 1px solid #2E2E32;
+            display: grid;
+            place-items: center;
+            color: var(--text);
+            font-size: 18px;
+        }
+
+        .qc-action {
+            margin-left: auto;
+            background: var(--text);
+            color: var(--bg);
+            border-radius: 22px;
+            padding: 0 24px;
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        /* Features */
+        section.features {
+            padding: 72px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .section-title h2 {
+            font-size: clamp(26px, 4vw, 38px);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .section-title p {
+            color: var(--muted);
+            margin-top: 10px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px;
+        }
+
+        .feature {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 26px;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .feature:hover {
+            border-color: #3F3F46;
+            transform: translateY(-2px);
+        }
+
+        .feature .ico {
+            font-size: 22px;
+            margin-bottom: 14px;
+        }
+
+        .feature h3 {
+            font-size: 17px;
+            margin-bottom: 8px;
+        }
+
+        .feature p {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        /* Steps */
+        section.steps {
+            padding: 72px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .steps-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+            counter-reset: step;
+        }
+
+        .step {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 26px;
+            position: relative;
+        }
+
+        .step::before {
+            counter-increment: step;
+            content: counter(step);
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--text);
+            color: var(--bg);
+            font-weight: 800;
+            margin-bottom: 14px;
+        }
+
+        .step h3 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        .step p {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .step code {
+            background: #111113;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-size: 13px;
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 40px 0;
+        }
+
+        .foot-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 14px;
+            color: var(--dim);
+        }
+
+        .foot-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .foot-links a:hover {
+            color: var(--text);
+        }
+    </style>
+</head>
+
+<body>
+    <header class="nav">
+        <div class="wrap nav-inner">
+            <div class="brand"><span class="dot"></span> FocusQuote</div>
+            <nav class="nav-links">
+                <a href="#features">Возможности</a>
+                <a href="#install">Установка</a>
+                <a href="https://github.com/DzhamshitovDanial/quote-app">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero wrap">
+            <div class="badge"><span class="dot"></span> WINDOWS 11 · БЕСПЛАТНО · OPEN SOURCE</div>
+            <h1>Хватит скроллить.<br /><span class="accent">Начни делать.</span></h1>
+            <p class="lead">
+                FocusQuote показывает жёсткую отрезвляющую фразу при входе в систему,
+                разблокировке экрана и выходе из сна — и мгновенно закрывается, не
+                занимая память в фоне.
+            </p>
+            <div class="cta-row">
+                <a class="btn btn-primary" href="https://github.com/DzhamshitovDanial/quote-app/releases/latest">
+                    ⬇ Скачать для Windows
+                </a>
+                <a class="btn btn-ghost" href="https://github.com/DzhamshitovDanial/quote-app">
+                    ★ Смотреть на GitHub
+                </a>
+            </div>
+            <p class="meta">Без установки Python · Работает офлайн · MIT License</p>
+        </section>
+
+        <section class="preview wrap">
+            <div class="quote-card">
+                <div class="qc-header">
+                    <span class="dot"></span>
+                    <span class="label">FOCUS CHECK</span>
+                    <span class="time">09:41</span>
+                </div>
+                <div class="qc-body">
+                    <div class="qc-quote">Ты сейчас создаёшь или потребляешь?</div>
+                    <div class="qc-source">Офлайн · фокус-проверка</div>
+                    <div class="qc-actions">
+                        <span class="qc-icon">↻</span>
+                        <span class="qc-icon">⚙</span>
+                        <span class="qc-action">За работу [Esc]</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="features wrap" id="features">
+            <div class="section-title">
+                <h2>Сделано, чтобы вернуть фокус</h2>
+                <p>Минимум ресурсов, максимум эффекта.</p>
+            </div>
+            <div class="grid">
+                <div class="feature">
+                    <div class="ico">⚡</div>
+                    <h3>Нулевое потребление в фоне</h3>
+                    <p>Не висит в трее. Запускается по событиям Планировщика и закрывается сразу после нажатия «За
+                        работу».</p>
+                </div>
+                <div class="feature">
+                    <div class="ico">🌙</div>
+                    <h3>Сон и Modern Standby</h3>
+                    <p>Срабатывает при входе, разблокировке, выходе из S0 и S3 — включая работу от батареи.</p>
+                </div>
+                <div class="feature">
+                    <div class="ico">📴</div>
+                    <h3>Офлайн из коробки</h3>
+                    <p>100 уникальных фраз без повторов. Интернет не нужен. Опционально — свой ключ DeepSeek API.</p>
+                </div>
+                <div class="feature">
+                    <div class="ico">🎛️</div>
+                    <h3>Настройки в один клик</h3>
+                    <p>Автозапуск, API-ключ, таймер-защита, задержка после сна, стикер и живой предпросмотр.</p>
+                </div>
+                <div class="feature">
+                    <div class="ico">🖥️</div>
+                    <h3>Мультимонитор</h3>
+                    <p>Карточка появляется по центру активного монитора. Перетаскивается мышью.</p>
+                </div>
+                <div class="feature">
+                    <div class="ico">🛡️</div>
+                    <h3>Таймер-защита</h3>
+                    <p>Не даёт закрыть окно рефлекторно — заставляет секунду подумать.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="steps wrap" id="install">
+            <div class="section-title">
+                <h2>Установка за минуту</h2>
+                <p>Скачайте, распакуйте, запустите.</p>
+            </div>
+            <div class="steps-list">
+                <div class="step">
+                    <h3>Скачайте</h3>
+                    <p>Возьмите <code>FocusQuote-windows.zip</code> со страницы Releases.</p>
+                </div>
+                <div class="step">
+                    <h3>Распакуйте</h3>
+                    <p>Извлеките архив в любую папку, например <code>Documents\FocusQuote</code>.</p>
+                </div>
+                <div class="step">
+                    <h3>Запустите</h3>
+                    <p>Откройте <code>FocusQuote.exe</code> и включите тумблер «Автозапуск».</p>
+                </div>
+                <div class="step">
+                    <h3>Готово</h3>
+                    <p>Карточка будет появляться при входе, разблокировке и после сна.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="wrap foot-inner">
+            <span>© 2026 FocusQuote Contributors · MIT License</span>
+            <div class="foot-links">
+                <a href="https://github.com/DzhamshitovDanial/quote-app">GitHub</a>
+                <a href="https://github.com/DzhamshitovDanial/quote-app/releases">Releases</a>
+                <a href="https://github.com/DzhamshitovDanial/quote-app/issues">Issues</a>
+            </div>
+        </div>
+    </footer>
+</body>
+
+</html>

@@ -17,6 +17,12 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
 
 # IDE and OS metadata
 .vscode/

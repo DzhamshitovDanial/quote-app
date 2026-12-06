@@ -53,11 +53,34 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+__version__ = "1.0.0"
+
 BASE_DIR = Path(__file__).resolve().parent
 QUOTES_FILE = BASE_DIR / "quotes.json"
-LAST_QUOTE_FILE = BASE_DIR / "last_quote.txt"
 ASSETS_DIR = BASE_DIR / "assets"
 ICON_FILE = ASSETS_DIR / "icon.ico"
+
+
+def _resolve_state_dir() -> Path:
+    """Return a writable directory for runtime state (last_quote.txt).
+
+    Uses %LOCALAPPDATA%\\FocusQuote on Windows so the app keeps working when
+    installed into a read-only location such as Program Files. Falls back to
+    the project directory for development or non-Windows platforms.
+    """
+    local_appdata = os.environ.get("LOCALAPPDATA", "").strip()
+    if sys.platform == "win32" and local_appdata:
+        state_dir = Path(local_appdata) / "FocusQuote"
+        try:
+            state_dir.mkdir(parents=True, exist_ok=True)
+            return state_dir
+        except OSError:
+            pass
+    return BASE_DIR
+
+
+STATE_DIR = _resolve_state_dir()
+LAST_QUOTE_FILE = STATE_DIR / "last_quote.txt"
 
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
 DEEPSEEK_MODEL = "deepseek-chat"
@@ -802,6 +825,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--settings",
         action="store_true",
         help="Open the FocusQuote settings window",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"FocusQuote {__version__}",
+        help="Show the FocusQuote version and exit",
     )
     return parser.parse_args(argv)
 

@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "focusquote"
+version = "1.0.0"
+description = "Anti-procrastination popup for Windows 11 — a hard-hitting focus check on login, unlock and wake."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "FocusQuote Contributors" }]
+keywords = ["productivity", "focus", "procrastination", "windows", "pyqt6", "popup"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Desktop Environment",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "PyQt6>=6.6,<7",
+    "requests>=2.31,<3",
+    "python-dotenv>=1.0,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-qt>=4.4",
+    "ruff>=0.6",
+    "pyinstaller>=6.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/DzhamshitovDanial/quote-app"
+Repository = "https://github.com/DzhamshitovDanial/quote-app"
+Issues = "https://github.com/DzhamshitovDanial/quote-app/issues"
+Changelog = "https://github.com/DzhamshitovDanial/quote-app/blob/main/CHANGELOG.md"
+
+[project.scripts]
+focusquote = "focus_popup:main"
+
+[tool.setuptools]
+py-modules = ["focus_popup", "settings_window"]
+
+[tool.setuptools.package-data]
+"*" = ["quotes.json", "assets/*.ico"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
