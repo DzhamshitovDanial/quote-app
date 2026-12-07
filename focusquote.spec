@@ -26,6 +26,7 @@ datas = [
 # discovered by the analysis phase without pulling unused Qt submodules.
 hiddenimports = [
     "settings_window",
+    "i18n",
     "PyQt6.QtCore",
     "PyQt6.QtGui",
     "PyQt6.QtWidgets",

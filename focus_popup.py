@@ -55,6 +55,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from i18n import DEFAULT_LANGUAGE, normalize_language, parse_bool, tr
+
 __version__ = "1.0.0"
 
 def _resolve_resource_dir() -> Path:
@@ -129,73 +131,215 @@ ERROR_ALREADY_EXISTS = 183
 MUTEX_NAME = "Local\\FocusQuoteSingleInstanceMutex"
 SETTINGS_MUTEX_NAME = "Local\\FocusQuoteSettingsSingleInstanceMutex"
 
-EMERGENCY_QUOTES = [
-    "Закрой. Сделай. Потом смотри.",
-    "Ты сейчас создаёшь или потребляешь?",
-    "Дешёвый дофамин = дорогое сожаление.",
-]
+EMERGENCY_QUOTES_BY_LANG: dict[str, list[str]] = {
+    "kk": [
+        "Жап. Істе. Кейін қарайсың.",
+        "Қазір жасап жатырсың ба, әлде тұтынып отырсың ба?",
+        "Арзан дофамин — қымбат өкініш.",
+    ],
+    "ru": [
+        "Закрой. Сделай. Потом смотри.",
+        "Ты сейчас создаёшь или потребляешь?",
+        "Дешёвый дофамин = дорогое сожаление.",
+    ],
+    "en": [
+        "Close the feed. Do the work. Watch later.",
+        "Are you creating or just consuming right now?",
+        "Cheap dopamine buys expensive regret.",
+    ],
+}
+EMERGENCY_QUOTES = EMERGENCY_QUOTES_BY_LANG["ru"]
 
-SYSTEM_PROMPT = (
-    "Ты пишешь одну короткую фразу на русском для всплывающего окна, "
-    "которое появляется в момент включения или разблокировки экрана. "
-    "Задача — включить голову на учёбу или работу, не тратя время впустую.\n"
-    "Правила:\n"
-    "- Выведи ровно 1 законченную фразу или 1–2 коротких предложения.\n"
-    "- Не обвиняй человека в том, что он уже залипает или скроллит (он только открыл экран).\n"
-    "- Не упоминай ноутбук, компьютер, телефон, соцсети и время суток (утро/вечер).\n"
-    "- Пиши в нейтральном роде (подходит и парню, и девушке).\n"
-    "- Запрещены инфоцыганские клише: «верь в себя», «ты сможешь», «успех ждёт», "
-    "«твой фокус — твоя сила», «путь в тысячу ли», «сделай первый шаг к мечте».\n"
-    "- Без кавычек вокруг ответа, без эмодзи, без имён авторов, без нумерации и пояснений."
-)
+SYSTEM_PROMPTS: dict[str, str] = {
+    "kk": (
+        "Сен экранды қосқанда немесе құлпын ашқанда шығатын қалқымалы терезеге "
+        "арналған қазақ тіліндегі бір қысқа фраза жазасың. "
+        "Мақсат — бос уақыт жоғалтпай, ойды оқуға немесе жұмысқа бағыттау.\n"
+        "Ережелер:\n"
+        "- Тек 1 аяқталған сөйлем немесе 1–2 қысқа сөйлем жаз.\n"
+        "- Адамды «қазір скролл жасап отырсың» деп кінәлама (ол экранды жаңа ғана ашты).\n"
+        "- Ноутбук, компьютер, телефон, әлеуметтік желі және тәулік уақытын (таң/кеш) атама.\n"
+        "- Жалпыға ортақ бейтарап түрде, табиғи қазақ тілінде жаз (калькасыз).\n"
+        "- Бос мотивациялық клишелерді қолданба («өзіңе сен», «сенің қолыңнан келеді», "
+        "«жетістік күтіп тұр», «арманыңа алғашқы қадам жаса»).\n"
+        "- Тырнақшасыз, эмодзисіз, автор атынсыз, нөмірлеусіз және түсініктемесіз жаз."
+    ),
+    "ru": (
+        "Ты пишешь одну короткую фразу на русском для всплывающего окна, "
+        "которое появляется в момент включения или разблокировки экрана. "
+        "Задача — включить голову на учёбу или работу, не тратя время впустую.\n"
+        "Правила:\n"
+        "- Выведи ровно 1 законченную фразу или 1–2 коротких предложения.\n"
+        "- Не обвиняй человека в том, что он уже залипает или скроллит (он только открыл экран).\n"
+        "- Не упоминай ноутбук, компьютер, телефон, соцсети и время суток (утро/вечер).\n"
+        "- Пиши в нейтральном роде (подходит и парню, и девушке).\n"
+        "- Запрещены инфоцыганские клише: «верь в себя», «ты сможешь», «успех ждёт», "
+        "«твой фокус — твоя сила», «путь в тысячу ли», «сделай первый шаг к мечте».\n"
+        "- Без кавычек вокруг ответа, без эмодзи, без имён авторов, без нумерации и пояснений."
+    ),
+    "en": (
+        "You write one short line in English for a desktop popup shown right when "
+        "the user logs in, unlocks, or wakes their screen. "
+        "The goal is to snap into study or work without wasting time.\n"
+        "Rules:\n"
+        "- Output exactly 1 complete phrase or 1–2 short sentences.\n"
+        "- Do not accuse the user of already scrolling (they just opened their screen).\n"
+        "- Do not mention laptops, computers, phones, social media, or time of day (morning/evening).\n"
+        "- Keep wording gender-neutral and natural.\n"
+        "- Ban empty hustle clichés ('believe in yourself', 'you got this', 'success awaits', "
+        "'a journey of a thousand miles', 'chase your dreams').\n"
+        "- No wrapping quotes, no emojis, no author names, no numbering, and no explanations."
+    ),
+}
+SYSTEM_PROMPT = SYSTEM_PROMPTS["ru"]
 
-# Формат: (вес_вероятности, текст_промпта)
+# Формат: (вес_вероятности, is_harsh, текст_промпта)
 # Сумма весов = 100, удобно думать о них как о процентах.
-USER_PROMPT_VARIATIONS = [
-    (
-        25,
-        "Напиши короткий точный вопрос (5–13 слов), который помогает сразу выбрать "
-        "одну конкретную задачу перед стартом. Тон спокойный, деловой."
-    ),
-    (
-        15,
-        "Напиши очень короткую чёткую установку (3–9 слов) перед началом работы. "
-        "Без воды и пафоса."
-    ),
-    (
-        20,
-        "Дай один небанальный, практический совет для учёбы или запоминания (10–20 слов). "
-        "Опирайся на реальные техники: активное припоминание, пересказ своими словами, "
-        "решение задачи до чтения теории, разбор ошибок, чередование тем, самотестирование. "
-        "НЕ пиши банальности вроде «делай перерывы», «пей воду» или «высыпайся»."
-    ),
-    (
-        20,
-        "Напиши короткую мысль в духе практического стоицизма (8–18 слов): "
-        "про контроль только над своими действиями, быстротечность времени, "
-        "спокойное отношение к трудности или отказ от лишней тревоги. "
-        "Своими словами, современным языком, без архаизмов, без имён философов "
-        "и без заезженной фразы «препятствие — это путь»."
-    ),
-    (
-        20,
-        "Напиши жёсткий, резкий, разговорный пинок (5–14 слов), чтобы отбить желание "
-        "лениться, ныть и придумывать отмазки. Допустимы грубоватые слова вроде "
-        "«фигня», «плевать», «тупить», «хватит мяться», «чёрт», но без оскорблений "
-        "личности. Пример тона: «Всем плевать на твои отмазки. Делай ради себя.»"
-    ),
-]
+USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
+    "kk": [
+        (
+            25,
+            False,
+            "Істі бастамас бұрын бір нақты тапсырманы таңдауға көмектесетін қысқа, "
+            "дәл сұрақ жаз (5–13 сөз). Сабырлы, іскерлік үнде.",
+        ),
+        (
+            15,
+            False,
+            "Жұмыс алдында ойды жинақтайтын өте қысқа, нақты нұсқау жаз (3–9 сөз). "
+            "Артық пафоссыз және сусыз.",
+        ),
+        (
+            20,
+            False,
+            "Оқуға немесе есте сақтауға арналған бір нақты, пайдалы кеңес бер (10–20 сөз). "
+            "Шынайы әдістерге сүйен: белсенді еске түсіру, өз сөзіңмен айтып беру, "
+            "теориядан бұрын есеп шығару, қателерді талдау, тақырыптарды кезектестіру, өзін-өзі тексеру. "
+            "«Үзіліс жаса», «су іш», «ұйқыңды қандыр» сияқты жаттанды кеңестер ЖАЗБА.",
+        ),
+        (
+            20,
+            False,
+            "Практикалық стоицизм рухындағы қысқа ой жаз (8–18 сөз): "
+            "тек өз әрекетіңді бақылау, уақыттың өткіншілігі, қиындыққа сабырмен қарау "
+            "немесе артық уайымнан бас тарту туралы. Заманауи табиғи тілмен, философтардың "
+            "атын атамай жаз.",
+        ),
+        (
+            20,
+            True,
+            "Еріншектікті, сылтау іздеуді және созбалаңдықты тиятын өткір, тура, "
+            "сөйлеу тіліндегі сергітетін сөз жаз (5–14 сөз). Жеке басты қорламай, "
+            "қатаң айт. Үлгі үн: «Сылтауың ешкімге керек емес. Өзің үшін жаса.»",
+        ),
+    ],
+    "ru": [
+        (
+            25,
+            False,
+            "Напиши короткий точный вопрос (5–13 слов), который помогает сразу выбрать "
+            "одну конкретную задачу перед стартом. Тон спокойный, деловой.",
+        ),
+        (
+            15,
+            False,
+            "Напиши очень короткую чёткую установку (3–9 слов) перед началом работы. "
+            "Без воды и пафоса.",
+        ),
+        (
+            20,
+            False,
+            "Дай один небанальный, практический совет для учёбы или запоминания (10–20 слов). "
+            "Опирайся на реальные техники: активное припоминание, пересказ своими словами, "
+            "решение задачи до чтения теории, разбор ошибок, чередование тем, самотестирование. "
+            "НЕ пиши банальности вроде «делай перерывы», «пей воду» или «высыпайся».",
+        ),
+        (
+            20,
+            False,
+            "Напиши короткую мысль в духе практического стоицизма (8–18 слов): "
+            "про контроль только над своими действиями, быстротечность времени, "
+            "спокойное отношение к трудности или отказ от лишней тревоги. "
+            "Своими словами, современным языком, без архаизмов, без имён философов "
+            "и без заезженной фразы «препятствие — это путь».",
+        ),
+        (
+            20,
+            True,
+            "Напиши жёсткий, резкий, разговорный пинок (5–14 слов), чтобы отбить желание "
+            "лениться, ныть и придумывать отмазки. Допустимы грубоватые слова вроде "
+            "«фигня», «плевать», «тупить», «хватит мяться», «чёрт», но без оскорблений "
+            "личности. Пример тона: «Всем плевать на твои отмазки. Делай ради себя.»",
+        ),
+    ],
+    "en": [
+        (
+            25,
+            False,
+            "Write a short, sharp question (5–13 words) that helps pick one concrete task "
+            "right before starting. Calm, matter-of-fact tone.",
+        ),
+        (
+            15,
+            False,
+            "Write a crisp, punchy starting directive (3–9 words) before work begins. "
+            "No fluff or melodrama.",
+        ),
+        (
+            20,
+            False,
+            "Give one non-obvious, practical tip for studying or retention (10–20 words). "
+            "Base it on real techniques: active recall, Feynman-style self-explanation, "
+            "solving a problem before reading theory, error analysis, interleaving, self-testing. "
+            "Do NOT write clichés like 'take breaks', 'drink water', or 'get enough sleep'.",
+        ),
+        (
+            20,
+            False,
+            "Write a brief thought in the spirit of practical stoicism (8–18 words): "
+            "controlling only your own actions, the swift passing of time, calm acceptance "
+            "of difficulty, or dropping needless anxiety. Modern plain English, no archaisms, "
+            "no philosopher names, and not 'the obstacle is the way'.",
+        ),
+        (
+            20,
+            True,
+            "Write a blunt, gritty, conversational wake-up call (5–14 words) to shut down "
+            "laziness and excuses. Direct punchy language is fine, without personal insults. "
+            "Tone example: 'Nobody cares about your excuses. Do it for yourself.'",
+        ),
+    ],
+}
+USER_PROMPT_VARIATIONS = [(w, p) for w, _, p in USER_PROMPT_VARIATIONS_BY_LANG["ru"]]
+
+_ANTI_REPEAT_PREFIX: dict[str, str] = {
+    "kk": "Мына соңғы фразалардың мағынасы мен сөз тіркестерін қайталама:",
+    "ru": "Не повторяй смысл и формулировки этих недавних фраз:",
+    "en": "Do not repeat the meaning or phrasing of these recent lines:",
+}
 
 
-def pick_user_prompt(recent_quotes: list[str] | None = None) -> str:
-    """Pick a weighted user prompt, optionally steering away from recent quotes."""
-    weights = [w for w, _ in USER_PROMPT_VARIATIONS]
-    prompts = [p for _, p in USER_PROMPT_VARIATIONS]
+def pick_user_prompt(
+    recent_quotes: list[str] | None = None,
+    lang: str = DEFAULT_LANGUAGE,
+    allow_harsh: bool = True,
+) -> str:
+    """Pick a weighted user prompt for the given language, optionally excluding harsh prompts."""
+    code = normalize_language(lang)
+    items = USER_PROMPT_VARIATIONS_BY_LANG.get(code, USER_PROMPT_VARIATIONS_BY_LANG[DEFAULT_LANGUAGE])
+    if not allow_harsh:
+        filtered = [item for item in items if not item[1]]
+        if filtered:
+            items = filtered
+
+    weights = [w for w, _, _ in items]
+    prompts = [p for _, _, p in items]
     prompt = random.choices(prompts, weights=weights, k=1)[0]
 
     if recent_quotes:
         tail = "\n".join(f"- {q}" for q in recent_quotes[-8:])
-        prompt += f"\nНе повторяй смысл и формулировки этих недавних фраз:\n{tail}"
+        prefix = _ANTI_REPEAT_PREFIX.get(code, _ANTI_REPEAT_PREFIX[DEFAULT_LANGUAGE])
+        prompt += f"\n{prefix}\n{tail}"
 
     return prompt
 
@@ -263,10 +407,17 @@ def clean_ai_quote(raw_text: str) -> str | None:
     return text
 
 
-def fetch_ai_quote(api_key: str) -> str | None:
+def fetch_ai_quote(
+    api_key: str,
+    lang: str = DEFAULT_LANGUAGE,
+    allow_harsh: bool = True,
+) -> str | None:
     """Fetch a single quote from DeepSeek API with a 4.0s timeout."""
     if not api_key or not api_key.isascii():
         return None
+
+    code = normalize_language(lang)
+    system_prompt = SYSTEM_PROMPTS.get(code, SYSTEM_PROMPTS[DEFAULT_LANGUAGE])
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -275,8 +426,8 @@ def fetch_ai_quote(api_key: str) -> str | None:
     payload = {
         "model": DEEPSEEK_MODEL,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": pick_user_prompt()},
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": pick_user_prompt(lang=code, allow_harsh=allow_harsh)},
         ],
         "temperature": 1.1,
         "max_tokens": 60,
@@ -300,22 +451,31 @@ def fetch_ai_quote(api_key: str) -> str | None:
         return None
 
 
-def load_local_quotes() -> list[str]:
-    """Load local fallback quotes from quotes.json."""
+def load_local_quotes(lang: str = DEFAULT_LANGUAGE) -> list[str]:
+    """Load local fallback quotes from quotes.json for the requested language."""
+    code = normalize_language(lang)
     try:
         raw = json.loads(QUOTES_FILE.read_text(encoding="utf-8"))
-        if isinstance(raw, list):
+        if isinstance(raw, dict):
+            selected = raw.get(code)
+            if not isinstance(selected, list) or not selected:
+                selected = raw.get(DEFAULT_LANGUAGE)
+            if isinstance(selected, list):
+                quotes = [str(item).strip() for item in selected if str(item).strip()]
+                if quotes:
+                    return quotes
+        elif isinstance(raw, list):
             quotes = [str(item).strip() for item in raw if str(item).strip()]
             if quotes:
                 return quotes
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         pass
-    return list(EMERGENCY_QUOTES)
+    return list(EMERGENCY_QUOTES_BY_LANG.get(code, EMERGENCY_QUOTES))
 
 
-def get_offline_quote() -> str:
+def get_offline_quote(lang: str = DEFAULT_LANGUAGE) -> str:
     """Pick a random local quote without repeating the previous one."""
-    quotes = load_local_quotes()
+    quotes = load_local_quotes(lang)
     last_idx: int | None = None
 
     try:
@@ -342,15 +502,18 @@ def get_quote(
     api_key: str,
     use_offline: bool = False,
     wake_delay: float = 0.0,
+    lang: str = DEFAULT_LANGUAGE,
+    allow_harsh: bool = True,
 ) -> tuple[str, bool]:
     """Return (quote_text, is_ai), falling back to local quotes on any failure."""
+    code = normalize_language(lang)
     if not use_offline and api_key:
         if wake_delay > 0:
             time.sleep(wake_delay)
-        ai_quote = fetch_ai_quote(api_key)
+        ai_quote = fetch_ai_quote(api_key, lang=code, allow_harsh=allow_harsh)
         if ai_quote:
             return ai_quote, True
-    return get_offline_quote(), False
+    return get_offline_quote(lang=code), False
 
 
 def build_gear_icon(color: str = "#FAFAFA", size: int = 36) -> QIcon:
@@ -424,16 +587,26 @@ class QuoteWorker(QThread):
 
     quote_ready = pyqtSignal(str, bool)
 
-    def __init__(self, api_key: str, use_offline: bool) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        use_offline: bool,
+        lang: str = DEFAULT_LANGUAGE,
+        allow_harsh: bool = True,
+    ) -> None:
         super().__init__()
         self._api_key = api_key
         self._use_offline = use_offline
+        self._lang = normalize_language(lang)
+        self._allow_harsh = allow_harsh
 
     def run(self) -> None:
         quote_text, is_ai = get_quote(
             self._api_key,
             use_offline=self._use_offline,
             wake_delay=0.0,
+            lang=self._lang,
+            allow_harsh=self._allow_harsh,
         )
         self.quote_ready.emit(quote_text, is_ai)
 
@@ -453,6 +626,8 @@ class FocusQuoteWindow(QWidget):
         cooldown_sec: float,
         on_open_settings: Callable[[], None] | None = None,
         on_mutex_handoff: Callable[[], bool] | None = None,
+        lang: str = DEFAULT_LANGUAGE,
+        allow_harsh: bool = True,
     ) -> None:
         super().__init__()
         self._api_key = api_key
@@ -460,6 +635,8 @@ class FocusQuoteWindow(QWidget):
         self._cooldown_sec = max(0.0, cooldown_sec)
         self._on_open_settings = on_open_settings
         self._on_mutex_handoff = on_mutex_handoff
+        self._lang = normalize_language(lang)
+        self._allow_harsh = allow_harsh
         self._opening_settings = False
         self._force_close = False
         self._can_close = self._cooldown_sec <= 0.0
@@ -485,7 +662,7 @@ class FocusQuoteWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setWindowTitle("FocusQuote")
+        self.setWindowTitle(tr(self._lang, "window_title"))
 
     def _build_ui(self) -> None:
         outer_layout = QVBoxLayout(self)
@@ -635,7 +812,7 @@ class FocusQuoteWindow(QWidget):
         self.refresh_btn.setFixedSize(44, 44)
         self.refresh_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.refresh_btn.setToolTip("Другая цитата")
+        self.refresh_btn.setToolTip(tr(self._lang, "refresh_tooltip"))
         self.refresh_btn.setStyleSheet(icon_btn_style)
         self.refresh_btn.clicked.connect(self._on_refresh_clicked)
         buttons_layout.addWidget(self.refresh_btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -646,14 +823,14 @@ class FocusQuoteWindow(QWidget):
         self.settings_btn.setIconSize(QSize(18, 18))
         self.settings_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.settings_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.settings_btn.setToolTip("Настройки")
+        self.settings_btn.setToolTip(tr(self._lang, "settings_tooltip"))
         self.settings_btn.setStyleSheet(icon_btn_style)
         self.settings_btn.clicked.connect(self._on_settings_clicked)
         buttons_layout.addWidget(self.settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         buttons_layout.addStretch(1)
 
-        self.action_btn = QPushButton("За работу [Esc]", body_widget)
+        self.action_btn = QPushButton(tr(self._lang, "action_btn"), body_widget)
         self.action_btn.setFixedHeight(44)
         self.action_btn.setAutoDefault(False)
         self.action_btn.setDefault(False)
@@ -766,10 +943,11 @@ class FocusQuoteWindow(QWidget):
 
     def _tick_cooldown(self) -> None:
         elapsed = time.monotonic() - self._cooldown_start
+        unit = tr(self._lang, "sec_unit")
         if elapsed >= self._cooldown_sec:
             self._cooldown_timer.stop()
             self.progress_bar.setValue(1000)
-            self.cooldown_label.setText("0 с")
+            self.cooldown_label.setText(f"0 {unit}")
             self._can_close = True
             self._apply_action_button_state()
             self._fade_out_cooldown_row()
@@ -778,7 +956,7 @@ class FocusQuoteWindow(QWidget):
         progress = int((elapsed / self._cooldown_sec) * 1000)
         remaining_sec = max(1, int((self._cooldown_sec - elapsed) + 0.999))
         self.progress_bar.setValue(min(1000, max(0, progress)))
-        self.cooldown_label.setText(f"{remaining_sec} с")
+        self.cooldown_label.setText(f"{remaining_sec} {unit}")
 
     def _fade_out_cooldown_row(self) -> None:
         anim = QVariantAnimation(self)
@@ -813,8 +991,12 @@ class FocusQuoteWindow(QWidget):
 
     def _apply_quote(self, quote_text: str, is_ai: bool) -> None:
         dot_color = "#22C55E" if is_ai else "#F59E0B"
-        status_text = "AI FOCUS" if is_ai else "FOCUS CHECK"
-        source_text = "DeepSeek · фокус-проверка" if is_ai else "Офлайн · фокус-проверка"
+        status_text = tr(self._lang, "status_ai") if is_ai else tr(self._lang, "status_offline")
+        source_text = (
+            tr(self._lang, "source_ai_provider", provider="DeepSeek")
+            if is_ai
+            else tr(self._lang, "source_offline")
+        )
 
         self.status_dot.setStyleSheet(
             f"background-color: {dot_color}; border-radius: 4px; border: none;"
@@ -828,7 +1010,12 @@ class FocusQuoteWindow(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         self.refresh_btn.setEnabled(False)
-        self._worker = QuoteWorker(self._api_key, self._use_offline)
+        self._worker = QuoteWorker(
+            self._api_key,
+            self._use_offline,
+            lang=self._lang,
+            allow_harsh=self._allow_harsh,
+        )
         self._worker.quote_ready.connect(self._on_quote_refreshed)
         self._worker.finished.connect(self._on_worker_finished)
         self._worker.start()
@@ -1015,12 +1202,16 @@ def main() -> int:
         api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
         cooldown_sec = parse_non_negative_float(os.getenv("COOLDOWN_SEC"), 3.0)
         wake_delay_sec = parse_non_negative_float(os.getenv("WAKE_DELAY_SEC"), 2.0)
+        lang = normalize_language(os.getenv("APP_LANGUAGE"))
+        allow_harsh = parse_bool(os.getenv("ALLOW_HARSH_QUOTES"), default=True)
 
         effective_delay = 0.0 if (args.no_delay or args.offline or not api_key) else wake_delay_sec
         initial_quote, initial_is_ai = get_quote(
             api_key=api_key,
             use_offline=args.offline,
             wake_delay=effective_delay,
+            lang=lang,
+            allow_harsh=allow_harsh,
         )
 
         window = FocusQuoteWindow(
@@ -1030,6 +1221,8 @@ def main() -> int:
             use_offline=args.offline,
             cooldown_sec=cooldown_sec,
             on_mutex_handoff=_handoff_to_settings_mutex,
+            lang=lang,
+            allow_harsh=allow_harsh,
         )
         window.show_with_fade()
         return app.exec()

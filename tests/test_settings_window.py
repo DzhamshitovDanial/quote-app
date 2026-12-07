@@ -41,18 +41,38 @@ def test_save_and_read_env_config_preserves_comments_and_sanitizes(tmp_path, mon
     env_file.write_text("# Keep this comment\nCUSTOM_KEY=keep_me\nCOOLDOWN_SEC=1\n", encoding="utf-8")
     monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
 
-    settings_window.save_env_config("sk-abc\r\nFAKE=1", cooldown_sec=25, wake_delay_sec=-3)
+    settings_window.save_env_config(
+        "sk-abc\r\nFAKE=1",
+        cooldown_sec=25,
+        wake_delay_sec=-3,
+        app_language="kk",
+        allow_harsh_quotes=False,
+    )
 
     content = env_file.read_text(encoding="utf-8")
     assert "# Keep this comment" in content
     assert "CUSTOM_KEY=keep_me" in content
     assert "\nFAKE=1" not in content
     assert "DEEPSEEK_API_KEY=sk-abcFAKE=1\n" in content
+    assert "APP_LANGUAGE=kk\n" in content
+    assert "ALLOW_HARSH_QUOTES=false\n" in content
 
     cfg = settings_window.read_env_config()
+    assert cfg["APP_LANGUAGE"] == "kk"
+    assert cfg["ALLOW_HARSH_QUOTES"] == "false"
     assert cfg["DEEPSEEK_API_KEY"] == "sk-abcFAKE=1"
     assert cfg["COOLDOWN_SEC"] == "15"
     assert cfg["WAKE_DELAY_SEC"] == "0"
+
+
+def test_read_env_config_unknown_language_falls_back_to_ru(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("APP_LANGUAGE=de\nALLOW_HARSH_QUOTES=1\n", encoding="utf-8")
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+
+    cfg = settings_window.read_env_config()
+    assert cfg["APP_LANGUAGE"] == "ru"
+    assert cfg["ALLOW_HARSH_QUOTES"] == "true"
 
 
 # --------------------------------------------------------------------------- #
@@ -110,5 +130,46 @@ def test_settings_window_toggle_key_and_sticker_safety(qtbot, tmp_path, monkeypa
     win._on_choose_sticker()
     assert existing_sticker.is_file()
     assert win.sticker_name_label.text() == "sticker.png"
+
+    win.close()
+
+
+@pytest.mark.gui
+def test_settings_window_live_language_switching_and_save(qtbot, tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+
+    win = settings_window.SettingsWindow()
+    qtbot.addWidget(win)
+    win.show()
+
+    # Switch to Kazakh
+    win.lang_buttons["kk"].click()
+    assert win.header_title_label.text() == "БАПТАУЛАР · FOCUSQUOTE"
+    assert win.autostart_title_label.text() == "Автоіске қосу"
+    assert win.harsh_title_label.text() == "Қатаң фразалар"
+    assert win.cooldown_spin.suffix() == " с"
+    assert win.test_btn.text() == "Терезені тексеру"
+    assert win.save_btn.text() == "Сақтау"
+
+    # Toggle harsh off and switch to English
+    win.harsh_toggle.setChecked(False)
+    win.lang_buttons["en"].click()
+    assert win.header_title_label.text() == "SETTINGS · FOCUSQUOTE"
+    assert win.autostart_title_label.text() == "Autostart"
+    assert win.harsh_title_label.text() == "Blunt quotes"
+    assert win.harsh_desc_label.text() == "Calm, neutral focus reminders only"
+    assert win.cooldown_spin.suffix() == " s"
+    assert win.test_btn.text() == "Preview card"
+    assert win.save_btn.text() == "Save"
+
+    # Save and verify .env persistence
+    win._on_save_clicked()
+    assert win.toast_label.text() == "Saved"
+    saved = settings_window.read_env_config()
+    assert saved["APP_LANGUAGE"] == "en"
+    assert saved["ALLOW_HARSH_QUOTES"] == "false"
 
     win.close()

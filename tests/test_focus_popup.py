@@ -11,6 +11,7 @@ import json
 import pytest
 
 import focus_popup
+import i18n
 
 
 # --------------------------------------------------------------------------- #
@@ -62,23 +63,82 @@ def test_clean_ai_quote_accepts_normal_length():
 
 
 # --------------------------------------------------------------------------- #
+# i18n helpers
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("kk", "kk"),
+        (" KK ", "kk"),
+        ("ru", "ru"),
+        ("en", "en"),
+        ("EN", "en"),
+        ("", "ru"),
+        (None, "ru"),
+        ("fr", "ru"),
+    ],
+)
+def test_i18n_normalize_language(raw, expected):
+    assert i18n.normalize_language(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "default", "expected"),
+    [
+        ("true", False, True),
+        ("1", False, True),
+        ("yes", False, True),
+        ("false", True, False),
+        ("0", True, False),
+        ("no", True, False),
+        ("", True, True),
+        (None, False, False),
+        ("invalid", True, True),
+    ],
+)
+def test_i18n_parse_bool(raw, default, expected):
+    assert i18n.parse_bool(raw, default=default) is expected
+
+
+def test_i18n_translations_key_parity():
+    base_keys = set(i18n.TRANSLATIONS["ru"].keys())
+    for lang in i18n.SUPPORTED_LANGUAGES:
+        assert set(i18n.TRANSLATIONS[lang].keys()) == base_keys
+        assert all(isinstance(v, str) and v.strip() for v in i18n.TRANSLATIONS[lang].values())
+
+
+# --------------------------------------------------------------------------- #
 # quotes.json integrity
 # --------------------------------------------------------------------------- #
-def test_quotes_file_has_100_unique_entries():
-    quotes = json.loads(focus_popup.QUOTES_FILE.read_text(encoding="utf-8"))
-    assert isinstance(quotes, list)
-    assert len(quotes) == 100
-    assert len(set(quotes)) == 100
-    assert all(isinstance(q, str) and q.strip() for q in quotes)
+def test_quotes_file_has_100_unique_entries_per_language():
+    data = json.loads(focus_popup.QUOTES_FILE.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    assert set(data.keys()) == {"kk", "ru", "en"}
+    for lang, quotes in data.items():
+        assert isinstance(quotes, list), lang
+        assert len(quotes) == 100, lang
+        assert len(set(quotes)) == 100, lang
+        assert all(isinstance(q, str) and q.strip() for q in quotes), lang
+    # Ensure Kazakh quotes actually contain Kazakh-specific letters
+    kk_joined = " ".join(data["kk"])
+    assert any(ch in kk_joined for ch in "әіңғүұқөһ")
 
 
 # --------------------------------------------------------------------------- #
 # load_local_quotes / get_offline_quote
 # --------------------------------------------------------------------------- #
-def test_load_local_quotes_returns_list():
-    quotes = focus_popup.load_local_quotes()
+@pytest.mark.parametrize("lang", ["kk", "ru", "en"])
+def test_load_local_quotes_returns_100_for_each_language(lang):
+    quotes = focus_popup.load_local_quotes(lang)
     assert isinstance(quotes, list)
-    assert len(quotes) >= 1
+    assert len(quotes) == 100
+
+
+def test_load_local_quotes_supports_legacy_list_format(tmp_path, monkeypatch):
+    legacy = tmp_path / "quotes.json"
+    legacy.write_text('["One", "Two"]', encoding="utf-8")
+    monkeypatch.setattr(focus_popup, "QUOTES_FILE", legacy)
+    assert focus_popup.load_local_quotes("kk") == ["One", "Two"]
 
 
 def test_get_offline_quote_avoids_immediate_repeat(tmp_path, monkeypatch):
@@ -86,8 +146,8 @@ def test_get_offline_quote_avoids_immediate_repeat(tmp_path, monkeypatch):
     state_file = tmp_path / "last_quote.txt"
     monkeypatch.setattr(focus_popup, "LAST_QUOTE_FILE", state_file)
 
-    first = focus_popup.get_offline_quote()
-    second = focus_popup.get_offline_quote()
+    first = focus_popup.get_offline_quote("kk")
+    second = focus_popup.get_offline_quote("kk")
     assert first != second  # no immediate repeat
 
     # The chosen index must be persisted.
@@ -99,29 +159,42 @@ def test_get_offline_quote_handles_corrupt_state(tmp_path, monkeypatch):
     state_file.write_text("not-an-int", encoding="utf-8")
     monkeypatch.setattr(focus_popup, "LAST_QUOTE_FILE", state_file)
 
-    quote = focus_popup.get_offline_quote()
+    quote = focus_popup.get_offline_quote("en")
     assert isinstance(quote, str) and quote
 
 
 # --------------------------------------------------------------------------- #
-# get_quote fallback behaviour
+# pick_user_prompt & get_quote fallback behaviour
 # --------------------------------------------------------------------------- #
+def test_pick_user_prompt_excludes_harsh_when_disabled(monkeypatch):
+    seen_prompts: list[str] = []
+
+    def fake_choices(prompts, weights, k):
+        seen_prompts.extend(prompts)
+        return [prompts[0]]
+
+    monkeypatch.setattr(focus_popup.random, "choices", fake_choices)
+    focus_popup.pick_user_prompt(lang="ru", allow_harsh=False)
+    assert len(seen_prompts) == 4
+    assert all("пинок" not in p for p in seen_prompts)
+
+
 def test_get_quote_offline_returns_local(monkeypatch):
-    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda: "LOCAL")
-    text, is_ai = focus_popup.get_quote(api_key="", use_offline=True)
+    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda **kwargs: "LOCAL")
+    text, is_ai = focus_popup.get_quote(api_key="", use_offline=True, lang="kk")
     assert (text, is_ai) == ("LOCAL", False)
 
 
 def test_get_quote_falls_back_when_api_fails(monkeypatch):
-    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key: None)
-    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda: "LOCAL")
-    text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False)
+    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key, **kwargs: None)
+    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda **kwargs: "LOCAL")
+    text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False, lang="en")
     assert (text, is_ai) == ("LOCAL", False)
 
 
 def test_get_quote_uses_ai_when_available(monkeypatch):
-    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key: "AI QUOTE")
-    text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False)
+    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key, **kwargs: "AI QUOTE")
+    text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False, lang="kk")
     assert (text, is_ai) == ("AI QUOTE", True)
 
 
@@ -198,3 +271,29 @@ def test_focus_window_zero_cooldown_closes_immediately(qtbot, monkeypatch):
 
     assert win.close() is True
     assert win.isVisible() is False
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize(
+    ("lang", "expected_action", "expected_source", "expected_unit"),
+    [
+        ("kk", "Жұмысқа [Esc]", "Кіріктірілген сөз", "с"),
+        ("ru", "За работу [Esc]", "Встроенная фраза", "с"),
+        ("en", "Back to work [Esc]", "Built-in quote", "s"),
+    ],
+)
+def test_focus_window_localization(qtbot, monkeypatch, lang, expected_action, expected_source, expected_unit):
+    monkeypatch.setattr(focus_popup.QApplication, "quit", lambda: None)
+    win = focus_popup.FocusQuoteWindow(
+        initial_quote="Test",
+        initial_is_ai=False,
+        api_key="",
+        use_offline=True,
+        cooldown_sec=2.0,
+        lang=lang,
+    )
+    qtbot.addWidget(win)
+    assert win.action_btn.text() == expected_action
+    assert win.source_label.text() == expected_source
+    assert win.cooldown_label.text().endswith(f" {expected_unit}")
+    win.force_close()

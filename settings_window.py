@@ -57,6 +57,14 @@ from focus_popup import (
     ICON_FILE,
     RESOURCE_DIR,
 )
+from i18n import (
+    DEFAULT_LANGUAGE,
+    LANGUAGE_LABELS,
+    SUPPORTED_LANGUAGES,
+    normalize_language,
+    parse_bool,
+    tr,
+)
 
 SCRIPTS_DIR = RESOURCE_DIR
 TASK_NAME = "FocusQuote"
@@ -81,17 +89,29 @@ def _parse_int_clamped(raw: str | None, default: int, minimum: int = 0, maximum:
 def read_env_config() -> dict[str, str]:
     """Read FocusQuote settings from .env with safe defaults."""
     raw = dotenv_values(ENV_FILE) if ENV_FILE.is_file() else {}
+    allow_harsh = parse_bool(raw.get("ALLOW_HARSH_QUOTES"), default=True)
     return {
+        "APP_LANGUAGE": normalize_language(raw.get("APP_LANGUAGE")),
+        "ALLOW_HARSH_QUOTES": "true" if allow_harsh else "false",
         "DEEPSEEK_API_KEY": str(raw.get("DEEPSEEK_API_KEY") or "").strip(),
         "COOLDOWN_SEC": str(_parse_int_clamped(raw.get("COOLDOWN_SEC"), 3)),
         "WAKE_DELAY_SEC": str(_parse_int_clamped(raw.get("WAKE_DELAY_SEC"), 2)),
     }
 
 
-def save_env_config(api_key: str, cooldown_sec: int, wake_delay_sec: int) -> None:
+def save_env_config(
+    api_key: str,
+    cooldown_sec: int,
+    wake_delay_sec: int,
+    app_language: str = DEFAULT_LANGUAGE,
+    allow_harsh_quotes: bool = True,
+) -> None:
     """Update .env preserving comments/other keys, and sync os.environ."""
     sanitized_key = re.sub(r"[\r\n]+", "", api_key).strip()
+    normalized_lang = normalize_language(app_language)
     updates = {
+        "APP_LANGUAGE": normalized_lang,
+        "ALLOW_HARSH_QUOTES": "true" if parse_bool(allow_harsh_quotes, default=True) else "false",
         "DEEPSEEK_API_KEY": sanitized_key,
         "COOLDOWN_SEC": str(max(0, min(15, int(cooldown_sec)))),
         "WAKE_DELAY_SEC": str(max(0, min(15, int(wake_delay_sec)))),
@@ -184,9 +204,10 @@ class TaskToggleWorker(QThread):
 
     completed = pyqtSignal(bool, str)
 
-    def __init__(self, target_enabled: bool) -> None:
+    def __init__(self, target_enabled: bool, lang: str = DEFAULT_LANGUAGE) -> None:
         super().__init__()
         self._target_enabled = target_enabled
+        self._lang = normalize_language(lang)
 
     def run(self) -> None:
         try:
@@ -195,7 +216,10 @@ class TaskToggleWorker(QThread):
             if not script_path.is_file():
                 script_path = BASE_DIR / script_name
             if not script_path.is_file():
-                self.completed.emit(is_autostart_enabled(), f"Не найден файл {script_name}")
+                self.completed.emit(
+                    is_autostart_enabled(),
+                    tr(self._lang, "autostart_err_missing", script=script_name),
+                )
                 return
 
             is_frozen = bool(getattr(sys, "frozen", False))
@@ -236,7 +260,7 @@ class TaskToggleWorker(QThread):
                 )
                 non_elevated_stderr = (non_elevated.stderr or "").strip()
             except subprocess.TimeoutExpired:
-                non_elevated_stderr = "Превышено время ожидания"
+                non_elevated_stderr = tr(self._lang, "autostart_err_timeout")
 
             actual = is_autostart_enabled()
             if actual == self._target_enabled:
@@ -309,11 +333,11 @@ class TaskToggleWorker(QThread):
                     if elevated.returncode != 0 and any(
                         token in lower_outer for token in ("1223", "cancel", "отмен")
                     ):
-                        error_msg = "Отменено пользователем"
+                        error_msg = tr(self._lang, "autostart_err_cancelled")
                     elif non_elevated_stderr:
                         error_msg = non_elevated_stderr.splitlines()[0][:120]
                     else:
-                        error_msg = "Не удалось изменить задачу планировщика"
+                        error_msg = tr(self._lang, "autostart_err_failed")
 
                 self.completed.emit(actual, error_msg)
             finally:
@@ -322,7 +346,11 @@ class TaskToggleWorker(QThread):
                 except OSError:
                     pass
         except Exception as exc:
-            msg = str(exc).strip().splitlines()[0][:120] if str(exc).strip() else "Ошибка применения автозапуска"
+            msg = (
+                str(exc).strip().splitlines()[0][:120]
+                if str(exc).strip()
+                else tr(self._lang, "autostart_err_failed")
+            )
             self.completed.emit(is_autostart_enabled(), msg)
 
 
@@ -413,11 +441,16 @@ class SettingsWindow(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        self._lang = DEFAULT_LANGUAGE
+        self._autostart_enabled = False
+        self._autostart_error = ""
+        self._autostart_applying = False
         self._drag_offset: QPoint | None = None
         self._task_worker: TaskToggleWorker | None = None
         self._preview_worker = None
         self._preview_window = None
         self._fade_in_anim: QPropertyAnimation | None = None
+        self.lang_buttons: dict[str, QPushButton] = {}
 
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
@@ -434,7 +467,7 @@ class SettingsWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setWindowTitle("Настройки FocusQuote")
+        self.setWindowTitle(tr(self._lang, "settings_window_title"))
         if ICON_FILE.is_file():
             self.setWindowIcon(QIcon(str(ICON_FILE)))
 
@@ -473,7 +506,7 @@ class SettingsWindow(QWidget):
         # 1. Header
         header = QWidget(self.card)
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(28, 16, 20, 16)
+        header_layout.setContentsMargins(28, 15, 20, 15)
         header_layout.setSpacing(8)
 
         header_dot = QFrame(header)
@@ -481,8 +514,8 @@ class SettingsWindow(QWidget):
         header_dot.setStyleSheet("background-color: #A1A1AA; border-radius: 4px; border: none;")
         header_layout.addWidget(header_dot, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        header_title = QLabel("НАСТРОЙКИ · FOCUSQUOTE", header)
-        header_title.setStyleSheet(
+        self.header_title_label = QLabel(tr(self._lang, "settings_header"), header)
+        self.header_title_label.setStyleSheet(
             "font-family: 'Segoe UI';"
             "font-size: 12px;"
             "font-weight: 600;"
@@ -491,14 +524,14 @@ class SettingsWindow(QWidget):
             "background: transparent;"
             "border: none;"
         )
-        header_layout.addWidget(header_title, 0, Qt.AlignmentFlag.AlignVCenter)
+        header_layout.addWidget(self.header_title_label, 0, Qt.AlignmentFlag.AlignVCenter)
         header_layout.addStretch(1)
 
         self.close_btn = QPushButton("×", header)
         self.close_btn.setFixedSize(32, 32)
         self.close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.close_btn.setToolTip("Закрыть [Esc]")
+        self.close_btn.setToolTip(tr(self._lang, "close_tooltip"))
         self.close_btn.setStyleSheet(
             "QPushButton {"
             "  background-color: transparent;"
@@ -530,8 +563,39 @@ class SettingsWindow(QWidget):
         # 3. Body
         body = QWidget(self.card)
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(28, 22, 28, 24)
+        body_layout.setContentsMargins(28, 18, 28, 22)
         body_layout.setSpacing(0)
+
+        # Language segmented switch
+        self.language_section_label = self._make_section_label(tr(self._lang, "language_label"), body)
+        body_layout.addWidget(self.language_section_label)
+        body_layout.addSpacing(6)
+
+        lang_box = QFrame(body)
+        lang_box.setObjectName("langSwitch")
+        lang_box.setStyleSheet(
+            "#langSwitch {"
+            "  background-color: #18181B;"
+            "  border: 1px solid #27272A;"
+            "  border-radius: 10px;"
+            "}"
+        )
+        lang_layout = QHBoxLayout(lang_box)
+        lang_layout.setContentsMargins(3, 3, 3, 3)
+        lang_layout.setSpacing(4)
+
+        for code in SUPPORTED_LANGUAGES:
+            btn = QPushButton(LANGUAGE_LABELS[code], lang_box)
+            btn.setCheckable(True)
+            btn.setFixedHeight(32)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _checked=False, c=code: self.set_language(c))
+            self.lang_buttons[code] = btn
+            lang_layout.addWidget(btn, 1)
+
+        body_layout.addWidget(lang_box)
+        body_layout.addSpacing(14)
 
         # Autostart card
         autostart_card = QFrame(body)
@@ -544,15 +608,15 @@ class SettingsWindow(QWidget):
             "}"
         )
         autostart_layout = QHBoxLayout(autostart_card)
-        autostart_layout.setContentsMargins(16, 14, 16, 14)
+        autostart_layout.setContentsMargins(16, 12, 16, 12)
         autostart_layout.setSpacing(12)
 
         autostart_text_col = QVBoxLayout()
         autostart_text_col.setContentsMargins(0, 0, 0, 0)
         autostart_text_col.setSpacing(4)
 
-        autostart_title = QLabel("Автозапуск", autostart_card)
-        autostart_title.setStyleSheet(
+        self.autostart_title_label = QLabel(tr(self._lang, "autostart_title"), autostart_card)
+        self.autostart_title_label.setStyleSheet(
             "font-family: 'Segoe UI';"
             "font-size: 14px;"
             "font-weight: 700;"
@@ -560,7 +624,7 @@ class SettingsWindow(QWidget):
             "background: transparent;"
             "border: none;"
         )
-        autostart_text_col.addWidget(autostart_title)
+        autostart_text_col.addWidget(self.autostart_title_label)
 
         status_row = QHBoxLayout()
         status_row.setContentsMargins(0, 0, 0, 0)
@@ -589,10 +653,59 @@ class SettingsWindow(QWidget):
         autostart_layout.addWidget(self.autostart_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
 
         body_layout.addWidget(autostart_card)
-        body_layout.addSpacing(18)
+        body_layout.addSpacing(12)
+
+        # Harsh quotes toggle card
+        harsh_card = QFrame(body)
+        harsh_card.setObjectName("harshBox")
+        harsh_card.setStyleSheet(
+            "#harshBox {"
+            "  background-color: #1F1F23;"
+            "  border: 1px solid #27272A;"
+            "  border-radius: 12px;"
+            "}"
+        )
+        harsh_layout = QHBoxLayout(harsh_card)
+        harsh_layout.setContentsMargins(16, 12, 16, 12)
+        harsh_layout.setSpacing(12)
+
+        harsh_text_col = QVBoxLayout()
+        harsh_text_col.setContentsMargins(0, 0, 0, 0)
+        harsh_text_col.setSpacing(3)
+
+        self.harsh_title_label = QLabel(tr(self._lang, "harsh_title"), harsh_card)
+        self.harsh_title_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 14px;"
+            "font-weight: 700;"
+            "color: #FAFAFA;"
+            "background: transparent;"
+            "border: none;"
+        )
+        harsh_text_col.addWidget(self.harsh_title_label)
+
+        self.harsh_desc_label = QLabel(tr(self._lang, "harsh_desc_on"), harsh_card)
+        self.harsh_desc_label.setWordWrap(True)
+        self.harsh_desc_label.setStyleSheet(
+            "font-family: 'Segoe UI';"
+            "font-size: 12px;"
+            "color: #A1A1AA;"
+            "background: transparent;"
+            "border: none;"
+        )
+        harsh_text_col.addWidget(self.harsh_desc_label)
+        harsh_layout.addLayout(harsh_text_col, 1)
+
+        self.harsh_toggle = ToggleSwitch(harsh_card)
+        self.harsh_toggle.toggled.connect(self._on_harsh_toggled)
+        harsh_layout.addWidget(self.harsh_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        body_layout.addWidget(harsh_card)
+        body_layout.addSpacing(14)
 
         # DeepSeek API Key
-        body_layout.addWidget(self._make_section_label("DeepSeek API Key", body))
+        self.api_key_section_label = self._make_section_label(tr(self._lang, "api_key_label"), body)
+        body_layout.addWidget(self.api_key_section_label)
         body_layout.addSpacing(6)
 
         api_row = QHBoxLayout()
@@ -601,7 +714,7 @@ class SettingsWindow(QWidget):
 
         self.api_key_input = QLineEdit(body)
         self.api_key_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key_input.setPlaceholderText("sk-... (пусто = офлайн-режим)")
+        self.api_key_input.setPlaceholderText(tr(self._lang, "api_key_placeholder"))
         self.api_key_input.setFixedHeight(40)
         self.api_key_input.setStyleSheet(
             "QLineEdit {"
@@ -619,7 +732,7 @@ class SettingsWindow(QWidget):
         )
         api_row.addWidget(self.api_key_input, 1)
 
-        self.toggle_key_btn = QPushButton("Показать", body)
+        self.toggle_key_btn = QPushButton(tr(self._lang, "show_key_btn"), body)
         self.toggle_key_btn.setFixedHeight(40)
         self.toggle_key_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.toggle_key_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -628,7 +741,7 @@ class SettingsWindow(QWidget):
         api_row.addWidget(self.toggle_key_btn)
 
         body_layout.addLayout(api_row)
-        body_layout.addSpacing(16)
+        body_layout.addSpacing(14)
 
         # Timers (2 columns)
         timers_row = QHBoxLayout()
@@ -638,24 +751,27 @@ class SettingsWindow(QWidget):
         cooldown_col = QVBoxLayout()
         cooldown_col.setContentsMargins(0, 0, 0, 0)
         cooldown_col.setSpacing(6)
-        cooldown_col.addWidget(self._make_section_label("Таймер-защита (сек)", body))
+        self.cooldown_section_label = self._make_section_label(tr(self._lang, "cooldown_label"), body)
+        cooldown_col.addWidget(self.cooldown_section_label)
         self.cooldown_spin = self._make_spinbox(body)
         cooldown_col.addWidget(self.cooldown_spin)
 
         wake_col = QVBoxLayout()
         wake_col.setContentsMargins(0, 0, 0, 0)
         wake_col.setSpacing(6)
-        wake_col.addWidget(self._make_section_label("Задержка после сна (сек)", body))
+        self.wake_delay_section_label = self._make_section_label(tr(self._lang, "wake_delay_label"), body)
+        wake_col.addWidget(self.wake_delay_section_label)
         self.wake_delay_spin = self._make_spinbox(body)
         wake_col.addWidget(self.wake_delay_spin)
 
         timers_row.addLayout(cooldown_col, 1)
         timers_row.addLayout(wake_col, 1)
         body_layout.addLayout(timers_row)
-        body_layout.addSpacing(16)
+        body_layout.addSpacing(14)
 
         # Sticker picker
-        body_layout.addWidget(self._make_section_label("Стикер", body))
+        self.sticker_section_label = self._make_section_label(tr(self._lang, "sticker_label"), body)
+        body_layout.addWidget(self.sticker_section_label)
         body_layout.addSpacing(6)
 
         sticker_row = QHBoxLayout()
@@ -672,7 +788,7 @@ class SettingsWindow(QWidget):
         )
         sticker_row.addWidget(self.sticker_name_label, 1)
 
-        self.choose_sticker_btn = QPushButton("Выбрать картинку", body)
+        self.choose_sticker_btn = QPushButton(tr(self._lang, "choose_sticker_btn"), body)
         self.choose_sticker_btn.setFixedHeight(36)
         self.choose_sticker_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.choose_sticker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -680,7 +796,7 @@ class SettingsWindow(QWidget):
         self.choose_sticker_btn.clicked.connect(self._on_choose_sticker)
         sticker_row.addWidget(self.choose_sticker_btn)
 
-        self.remove_sticker_btn = QPushButton("Удалить", body)
+        self.remove_sticker_btn = QPushButton(tr(self._lang, "remove_sticker_btn"), body)
         self.remove_sticker_btn.setFixedHeight(36)
         self.remove_sticker_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.remove_sticker_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -710,14 +826,14 @@ class SettingsWindow(QWidget):
         sticker_row.addWidget(self.remove_sticker_btn)
 
         body_layout.addLayout(sticker_row)
-        body_layout.addSpacing(24)
+        body_layout.addSpacing(20)
 
         # Bottom action bar
         bottom_row = QHBoxLayout()
         bottom_row.setContentsMargins(0, 0, 0, 0)
         bottom_row.setSpacing(10)
 
-        self.test_btn = QPushButton("Проверить окно", body)
+        self.test_btn = QPushButton(tr(self._lang, "test_btn"), body)
         self.test_btn.setFixedHeight(44)
         self.test_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.test_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -728,7 +844,7 @@ class SettingsWindow(QWidget):
         bottom_row.addWidget(self.test_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         bottom_row.addStretch(1)
 
-        self.toast_label = QLabel("Сохранено", body)
+        self.toast_label = QLabel(tr(self._lang, "saved_toast"), body)
         self.toast_label.setStyleSheet(
             "font-family: 'Segoe UI';"
             "font-size: 12px;"
@@ -740,7 +856,7 @@ class SettingsWindow(QWidget):
         self.toast_label.hide()
         bottom_row.addWidget(self.toast_label, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.save_btn = QPushButton("Сохранить", body)
+        self.save_btn = QPushButton(tr(self._lang, "save_btn"), body)
         self.save_btn.setFixedHeight(44)
         self.save_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -767,6 +883,7 @@ class SettingsWindow(QWidget):
 
         body_layout.addLayout(bottom_row)
         card_layout.addWidget(body)
+        self._apply_lang_button_styles()
 
     def _make_section_label(self, text: str, parent: QWidget) -> QLabel:
         label = QLabel(text, parent)
@@ -783,7 +900,7 @@ class SettingsWindow(QWidget):
     def _make_spinbox(self, parent: QWidget) -> QSpinBox:
         spin = QSpinBox(parent)
         spin.setRange(0, 15)
-        spin.setSuffix(" с")
+        spin.setSuffix(f" {tr(self._lang, 'sec_unit')}")
         spin.setFixedHeight(40)
         spin.setStyleSheet(
             "QSpinBox {"
@@ -837,13 +954,94 @@ class SettingsWindow(QWidget):
             "}"
         )
 
+    def _apply_lang_button_styles(self) -> None:
+        for code, btn in self.lang_buttons.items():
+            is_active = code == self._lang
+            btn.setChecked(is_active)
+            if is_active:
+                btn.setStyleSheet(
+                    "QPushButton {"
+                    "  background-color: #27272D;"
+                    "  color: #FAFAFA;"
+                    "  border: none;"
+                    "  border-radius: 7px;"
+                    "  font-family: 'Segoe UI';"
+                    "  font-size: 13px;"
+                    "  font-weight: 600;"
+                    "}"
+                )
+            else:
+                btn.setStyleSheet(
+                    "QPushButton {"
+                    "  background-color: transparent;"
+                    "  color: #A1A1AA;"
+                    "  border: none;"
+                    "  border-radius: 7px;"
+                    "  font-family: 'Segoe UI';"
+                    "  font-size: 13px;"
+                    "  font-weight: 400;"
+                    "}"
+                    "QPushButton:hover {"
+                    "  background-color: #1F1F23;"
+                    "  color: #FAFAFA;"
+                    "}"
+                )
+
+    def set_language(self, lang: str) -> None:
+        """Switch UI language immediately without restarting."""
+        self._lang = normalize_language(lang)
+        self._apply_lang_button_styles()
+        self._retranslate_ui()
+        self.adjustSize()
+
+    def _retranslate_ui(self) -> None:
+        self.setWindowTitle(tr(self._lang, "settings_window_title"))
+        self.header_title_label.setText(tr(self._lang, "settings_header"))
+        self.close_btn.setToolTip(tr(self._lang, "close_tooltip"))
+        self.language_section_label.setText(tr(self._lang, "language_label"))
+        self.autostart_title_label.setText(tr(self._lang, "autostart_title"))
+        self._apply_autostart_label(self._autostart_enabled, self._autostart_error)
+
+        self.harsh_title_label.setText(tr(self._lang, "harsh_title"))
+        self._update_harsh_desc_label(self.harsh_toggle.isChecked())
+
+        self.api_key_section_label.setText(tr(self._lang, "api_key_label"))
+        self.api_key_input.setPlaceholderText(tr(self._lang, "api_key_placeholder"))
+        is_hidden = self.api_key_input.echoMode() == QLineEdit.EchoMode.Password
+        self.toggle_key_btn.setText(tr(self._lang, "show_key_btn" if is_hidden else "hide_key_btn"))
+
+        self.cooldown_section_label.setText(tr(self._lang, "cooldown_label"))
+        self.wake_delay_section_label.setText(tr(self._lang, "wake_delay_label"))
+        sec_suffix = f" {tr(self._lang, 'sec_unit')}"
+        self.cooldown_spin.setSuffix(sec_suffix)
+        self.wake_delay_spin.setSuffix(sec_suffix)
+
+        self.sticker_section_label.setText(tr(self._lang, "sticker_label"))
+        self.choose_sticker_btn.setText(tr(self._lang, "choose_sticker_btn"))
+        self.remove_sticker_btn.setText(tr(self._lang, "remove_sticker_btn"))
+        self._refresh_sticker_status()
+
+        is_loading = self._preview_worker is not None and self._preview_worker.isRunning()
+        self.test_btn.setText(tr(self._lang, "loading_btn" if is_loading else "test_btn"))
+        self.save_btn.setText(tr(self._lang, "save_btn"))
+
+    def _update_harsh_desc_label(self, enabled: bool) -> None:
+        key = "harsh_desc_on" if enabled else "harsh_desc_off"
+        self.harsh_desc_label.setText(tr(self._lang, key))
+
+    def _on_harsh_toggled(self, checked: bool) -> None:
+        self._update_harsh_desc_label(checked)
+
     def _load_state(self) -> None:
         config = read_env_config()
+        self._lang = normalize_language(config["APP_LANGUAGE"])
+        self.harsh_toggle.set_checked_instant(parse_bool(config["ALLOW_HARSH_QUOTES"], default=True))
         self.api_key_input.setText(config["DEEPSEEK_API_KEY"])
         self.cooldown_spin.setValue(int(config["COOLDOWN_SEC"]))
         self.wake_delay_spin.setValue(int(config["WAKE_DELAY_SEC"]))
-        self._refresh_sticker_status()
+        self._apply_lang_button_styles()
         self.refresh_autostart_status()
+        self._retranslate_ui()
 
     def refresh_autostart_status(self) -> None:
         enabled = is_autostart_enabled()
@@ -851,6 +1049,17 @@ class SettingsWindow(QWidget):
         self._apply_autostart_label(enabled)
 
     def _apply_autostart_label(self, enabled: bool, error_msg: str = "") -> None:
+        self._autostart_enabled = enabled
+        self._autostart_error = error_msg
+
+        if self._autostart_applying:
+            self.autostart_dot.setStyleSheet("background-color: #F59E0B; border-radius: 4px; border: none;")
+            self.autostart_status_label.setText(tr(self._lang, "autostart_applying"))
+            self.autostart_status_label.setStyleSheet(
+                "font-family: 'Segoe UI'; font-size: 12px; color: #A1A1AA; background: transparent; border: none;"
+            )
+            return
+
         if error_msg:
             self.autostart_dot.setStyleSheet("background-color: #EF4444; border-radius: 4px; border: none;")
             self.autostart_status_label.setText(error_msg)
@@ -861,13 +1070,13 @@ class SettingsWindow(QWidget):
 
         if enabled:
             self.autostart_dot.setStyleSheet("background-color: #22C55E; border-radius: 4px; border: none;")
-            self.autostart_status_label.setText("Включено — сработает при входе и после сна")
+            self.autostart_status_label.setText(tr(self._lang, "autostart_on"))
             self.autostart_status_label.setStyleSheet(
                 "font-family: 'Segoe UI'; font-size: 12px; color: #A1A1AA; background: transparent; border: none;"
             )
         else:
             self.autostart_dot.setStyleSheet("background-color: #71717A; border-radius: 4px; border: none;")
-            self.autostart_status_label.setText("Выключено")
+            self.autostart_status_label.setText(tr(self._lang, "autostart_off"))
             self.autostart_status_label.setStyleSheet(
                 "font-family: 'Segoe UI'; font-size: 12px; color: #71717A; background: transparent; border: none;"
             )
@@ -875,18 +1084,16 @@ class SettingsWindow(QWidget):
     def _on_autostart_toggled(self, checked: bool) -> None:
         if self._task_worker is not None and self._task_worker.isRunning():
             return
+        self._autostart_applying = True
         self.autostart_toggle.setEnabled(False)
-        self.autostart_dot.setStyleSheet("background-color: #F59E0B; border-radius: 4px; border: none;")
-        self.autostart_status_label.setText("Применение...")
-        self.autostart_status_label.setStyleSheet(
-            "font-family: 'Segoe UI'; font-size: 12px; color: #A1A1AA; background: transparent; border: none;"
-        )
+        self._apply_autostart_label(self._autostart_enabled)
 
-        self._task_worker = TaskToggleWorker(checked)
+        self._task_worker = TaskToggleWorker(checked, lang=self._lang)
         self._task_worker.completed.connect(self._on_task_toggle_finished)
         self._task_worker.start()
 
     def _on_task_toggle_finished(self, actual_enabled: bool, error_msg: str) -> None:
+        self._autostart_applying = False
         self.autostart_toggle.setEnabled(True)
         self.autostart_toggle.set_checked_instant(actual_enabled)
         self._apply_autostart_label(actual_enabled, error_msg)
@@ -895,10 +1102,10 @@ class SettingsWindow(QWidget):
         is_hidden = self.api_key_input.echoMode() == QLineEdit.EchoMode.Password
         if is_hidden:
             self.api_key_input.setEchoMode(QLineEdit.EchoMode.Normal)
-            self.toggle_key_btn.setText("Скрыть")
+            self.toggle_key_btn.setText(tr(self._lang, "hide_key_btn"))
         else:
             self.api_key_input.setEchoMode(QLineEdit.EchoMode.Password)
-            self.toggle_key_btn.setText("Показать")
+            self.toggle_key_btn.setText(tr(self._lang, "show_key_btn"))
 
     def _refresh_sticker_status(self) -> None:
         sticker = get_current_sticker_path()
@@ -909,7 +1116,7 @@ class SettingsWindow(QWidget):
             )
             self.remove_sticker_btn.setEnabled(True)
         else:
-            self.sticker_name_label.setText("Не выбран")
+            self.sticker_name_label.setText(tr(self._lang, "sticker_none"))
             self.sticker_name_label.setStyleSheet(
                 "font-family: 'Segoe UI'; font-size: 13px; color: #71717A; background: transparent; border: none;"
             )
@@ -918,16 +1125,16 @@ class SettingsWindow(QWidget):
     def _on_choose_sticker(self) -> None:
         file_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Выберите стикер",
+            tr(self._lang, "sticker_dialog_title"),
             str(BASE_DIR),
-            "Изображения (*.png *.jpg *.jpeg)",
+            tr(self._lang, "sticker_dialog_filter"),
         )
         if not file_path:
             return
 
         src = Path(file_path)
         if QPixmap(str(src)).isNull():
-            self._show_toast("Некорректный файл изображения", is_error=True)
+            self._show_toast(tr(self._lang, "sticker_err_invalid"), is_error=True)
             return
 
         ext = src.suffix.lower()
@@ -945,7 +1152,7 @@ class SettingsWindow(QWidget):
             if other_path.exists():
                 other_path.unlink()
         except OSError:
-            self._show_toast("Не удалось сохранить стикер", is_error=True)
+            self._show_toast(tr(self._lang, "sticker_err_save"), is_error=True)
             return
 
         self._refresh_sticker_status()
@@ -957,7 +1164,7 @@ class SettingsWindow(QWidget):
                 if old_path.exists():
                     old_path.unlink()
         except OSError:
-            self._show_toast("Не удалось удалить стикер", is_error=True)
+            self._show_toast(tr(self._lang, "sticker_err_remove"), is_error=True)
             return
         self._refresh_sticker_status()
 
@@ -967,11 +1174,13 @@ class SettingsWindow(QWidget):
                 api_key=self.api_key_input.text().strip(),
                 cooldown_sec=self.cooldown_spin.value(),
                 wake_delay_sec=self.wake_delay_spin.value(),
+                app_language=self._lang,
+                allow_harsh_quotes=self.harsh_toggle.isChecked(),
             )
         except OSError:
-            self._show_toast("Не удалось сохранить настройки", is_error=True)
+            self._show_toast(tr(self._lang, "save_err_toast"), is_error=True)
             return
-        self._show_toast("Сохранено")
+        self._show_toast(tr(self._lang, "saved_toast"))
 
     def _show_toast(self, text: str, is_error: bool = False) -> None:
         color = "#EF4444" if is_error else "#22C55E"
@@ -997,16 +1206,21 @@ class SettingsWindow(QWidget):
         import focus_popup
 
         self.test_btn.setEnabled(False)
-        self.test_btn.setText("Загрузка...")
+        self.test_btn.setText(tr(self._lang, "loading_btn"))
         api_key = self.api_key_input.text().strip()
-        self._preview_worker = focus_popup.QuoteWorker(api_key=api_key, use_offline=(not api_key))
+        self._preview_worker = focus_popup.QuoteWorker(
+            api_key=api_key,
+            use_offline=(not api_key),
+            lang=self._lang,
+            allow_harsh=self.harsh_toggle.isChecked(),
+        )
         self._preview_worker.quote_ready.connect(self._on_preview_quote_ready)
         self._preview_worker.finished.connect(self._on_preview_worker_finished)
         self._preview_worker.start()
 
     def _on_preview_worker_finished(self) -> None:
         self.test_btn.setEnabled(True)
-        self.test_btn.setText("Проверить окно")
+        self.test_btn.setText(tr(self._lang, "test_btn"))
 
     def _on_preview_quote_ready(self, quote_text: str, is_ai: bool) -> None:
         import focus_popup
@@ -1022,6 +1236,8 @@ class SettingsWindow(QWidget):
             use_offline=(not api_key),
             cooldown_sec=float(self.cooldown_spin.value()),
             on_open_settings=self._focus_from_preview,
+            lang=self._lang,
+            allow_harsh=self.harsh_toggle.isChecked(),
         )
         self._preview_window.show_with_fade()
 
@@ -1090,7 +1306,7 @@ class SettingsWindow(QWidget):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._task_worker is not None and self._task_worker.isRunning():
-            self._show_toast("Дождитесь завершения автозапуска", is_error=True)
+            self._show_toast(tr(self._lang, "autostart_wait_toast"), is_error=True)
             event.ignore()
             return
 

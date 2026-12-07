@@ -50,7 +50,7 @@ Changelog = "https://github.com/DzhamshitovDanial/quote-app/blob/main/CHANGELOG.
 focusquote = "focus_popup:main"
 
 [tool.setuptools]
-py-modules = ["focus_popup", "settings_window"]
+py-modules = ["focus_popup", "settings_window", "i18n"]
 
 [tool.setuptools.package-data]
 "*" = ["quotes.json", "assets/*.ico"]
