@@ -1,8 +1,4 @@
-"""Unit tests for FocusQuote pure-logic helpers.
-
-GUI tests are marked with ``gui`` and skipped automatically when no display /
-Qt platform is available (e.g. headless CI without a virtual display).
-"""
+"""Unit tests for FocusQuote pure-logic helpers and GUI popup."""
 
 from __future__ import annotations
 
@@ -12,6 +8,8 @@ import pytest
 
 import focus_popup
 import i18n
+import quote_store
+import text_utils
 
 
 # --------------------------------------------------------------------------- #
@@ -34,6 +32,15 @@ import i18n
 )
 def test_parse_non_negative_float(raw, default, expected):
     assert focus_popup.parse_non_negative_float(raw, default) == expected
+
+
+def test_get_api_key_from_env_prefers_ai_key_with_deepseek_fallback(monkeypatch):
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-legacy")
+    assert focus_popup.get_api_key_from_env() == "sk-legacy"
+
+    monkeypatch.setenv("AI_API_KEY", "sk-primary")
+    assert focus_popup.get_api_key_from_env() == "sk-primary"
 
 
 # --------------------------------------------------------------------------- #
@@ -110,17 +117,24 @@ def test_i18n_translations_key_parity():
 # --------------------------------------------------------------------------- #
 # quotes.json integrity
 # --------------------------------------------------------------------------- #
-def test_quotes_file_has_100_unique_entries_per_language():
+def test_quotes_file_has_100_categorized_unique_entries_per_language():
     data = json.loads(focus_popup.QUOTES_FILE.read_text(encoding="utf-8"))
     assert isinstance(data, dict)
     assert set(data.keys()) == {"kk", "ru", "en"}
     for lang, quotes in data.items():
         assert isinstance(quotes, list), lang
         assert len(quotes) == 100, lang
-        assert len(set(quotes)) == 100, lang
-        assert all(isinstance(q, str) and q.strip() for q in quotes), lang
+        texts = [item["text"] for item in quotes]
+        assert len(set(texts)) == 100, lang
+        assert all(isinstance(t, str) and t.strip() for t in texts), lang
+        assert all(item["category"] in text_utils.VALID_CATEGORIES for item in quotes), lang
+        assert [item["category"] for item in quotes[:25]] == ["question"] * 25
+        assert [item["category"] for item in quotes[25:40]] == ["mantra"] * 15
+        assert [item["category"] for item in quotes[40:60]] == ["study"] * 20
+        assert [item["category"] for item in quotes[60:80]] == ["stoic"] * 20
+        assert [item["category"] for item in quotes[80:100]] == ["harsh"] * 20
     # Ensure Kazakh quotes actually contain Kazakh-specific letters
-    kk_joined = " ".join(data["kk"])
+    kk_joined = " ".join(item["text"] for item in data["kk"])
     assert any(ch in kk_joined for ch in "әіңғүұқөһ")
 
 
@@ -132,6 +146,7 @@ def test_load_local_quotes_returns_100_for_each_language(lang):
     quotes = focus_popup.load_local_quotes(lang)
     assert isinstance(quotes, list)
     assert len(quotes) == 100
+    assert all(isinstance(q, str) and q for q in quotes)
 
 
 def test_load_local_quotes_supports_legacy_list_format(tmp_path, monkeypatch):
@@ -142,15 +157,12 @@ def test_load_local_quotes_supports_legacy_list_format(tmp_path, monkeypatch):
 
 
 def test_get_offline_quote_avoids_immediate_repeat(tmp_path, monkeypatch):
-    # Redirect the state file into a temp dir so the test is isolated.
     state_file = tmp_path / "last_quote.txt"
     monkeypatch.setattr(focus_popup, "LAST_QUOTE_FILE", state_file)
 
     first = focus_popup.get_offline_quote("kk")
     second = focus_popup.get_offline_quote("kk")
-    assert first != second  # no immediate repeat
-
-    # The chosen index must be persisted.
+    assert first != second
     assert state_file.read_text(encoding="utf-8").strip().isdigit()
 
 
@@ -169,9 +181,9 @@ def test_get_offline_quote_handles_corrupt_state(tmp_path, monkeypatch):
 def test_pick_user_prompt_excludes_harsh_when_disabled(monkeypatch):
     seen_prompts: list[str] = []
 
-    def fake_choices(prompts, weights, k):
-        seen_prompts.extend(prompts)
-        return [prompts[0]]
+    def fake_choices(items, weights, k):
+        seen_prompts.extend(p for _, p in items)
+        return [items[0]]
 
     monkeypatch.setattr(focus_popup.random, "choices", fake_choices)
     focus_popup.pick_user_prompt(lang="ru", allow_harsh=False)
@@ -279,7 +291,7 @@ def test_focus_window_zero_cooldown_closes_immediately(qtbot, monkeypatch):
     [
         ("kk", "Жұмысқа [Esc]", "Кіріктірілген сөз", "с"),
         ("ru", "За работу [Esc]", "Встроенная фраза", "с"),
-        ("en", "Back to work [Esc]", "Built-in quote", "s"),
+        ("en", "Back to work [Esc]", "Built-in reminder", "s"),
     ],
 )
 def test_focus_window_localization(qtbot, monkeypatch, lang, expected_action, expected_source, expected_unit):
@@ -296,4 +308,57 @@ def test_focus_window_localization(qtbot, monkeypatch, lang, expected_action, ex
     assert win.action_btn.text() == expected_action
     assert win.source_label.text() == expected_source
     assert win.cooldown_label.text().endswith(f" {expected_unit}")
+    assert win.status_label.text() == "FOCUS CHECK"
     win.force_close()
+
+
+@pytest.mark.gui
+def test_focus_window_shared_ai_source_and_instant_refresh_with_safe_sync_stop(qtbot, tmp_path, monkeypatch):
+    import contextlib
+
+    monkeypatch.setattr(focus_popup.QApplication, "quit", lambda: None)
+    db_path = tmp_path / "focusquote.db"
+    quotes_file = tmp_path / "quotes.json"
+    quotes_file.write_text('{"ru": [{"text": "Встроенная фраза.", "category": "mantra"}]}', encoding="utf-8")
+
+    store = quote_store.QuoteStore(db_path, quotes_file)
+    store.import_builtin_quotes()
+    # Insert a shared_ai quote directly and draw it as the initial quote (marks seen=1)
+    with contextlib.closing(store._connect()) as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO quotes (id, lang, text, norm_text, source, category, added_at, seen, last_shown_at)
+                VALUES ('shared000001', 'ru', 'Вторая общая ИИ-фраза.', 'вторая общая ии фраза', 'shared_ai', 'mantra', '2026-12-07', 0, 0)
+                """
+            )
+    initial = store.next_quote("ru", ai_mode=True, allow_harsh=True)
+    assert initial is not None and initial.source == "shared_ai"
+    store.add_live_ai_quote("ru", "Первая ИИ-фраза для проверки.", category="mantra", mark_seen=False)
+
+    win = focus_popup.FocusQuoteWindow(
+        initial_quote=initial.text,
+        initial_is_ai=True,
+        api_key="",
+        use_offline=False,
+        cooldown_sec=0.0,
+        lang="ru",
+        initial_source="shared_ai",
+        remote_updated_at="2026-12-07",
+        store=store,
+        start_background_sync=True,
+        sync_delay_sec=10.0,
+    )
+    qtbot.addWidget(win)
+    win.show()
+
+    assert win.status_label.text() == "AI FOCUS"
+    assert win.source_label.text() == "ИИ · обновлено 07.12"
+
+    # Instant refresh without API key must draw next unseen quote from SQLite
+    win._on_refresh_clicked()
+    assert "Первая ИИ-фраза" in win.quote_label.text()
+
+    # Immediate close while SyncWorker is sleeping must cleanly interrupt & stop thread
+    assert win.close() is True
+    assert win._sync_worker is not None and not win._sync_worker.isRunning()

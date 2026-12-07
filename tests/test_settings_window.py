@@ -8,6 +8,7 @@ import pytest
 from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtWidgets import QFileDialog, QLineEdit
 
+import quote_store
 import settings_window
 
 
@@ -47,32 +48,46 @@ def test_save_and_read_env_config_preserves_comments_and_sanitizes(tmp_path, mon
         wake_delay_sec=-3,
         app_language="kk",
         allow_harsh_quotes=False,
+        ai_mode=False,
+        ai_provider="groq",
+        ai_proxy_url="https://proxy.example.com\n",
     )
 
     content = env_file.read_text(encoding="utf-8")
     assert "# Keep this comment" in content
     assert "CUSTOM_KEY=keep_me" in content
     assert "\nFAKE=1" not in content
-    assert "DEEPSEEK_API_KEY=sk-abcFAKE=1\n" in content
+    assert "AI_API_KEY=sk-abcFAKE=1\n" in content
     assert "APP_LANGUAGE=kk\n" in content
+    assert "AI_MODE=false\n" in content
     assert "ALLOW_HARSH_QUOTES=false\n" in content
+    assert "AI_PROVIDER=groq\n" in content
+    assert "AI_PROXY_URL=https://proxy.example.com\n" in content
 
     cfg = settings_window.read_env_config()
     assert cfg["APP_LANGUAGE"] == "kk"
+    assert cfg["AI_MODE"] == "false"
     assert cfg["ALLOW_HARSH_QUOTES"] == "false"
-    assert cfg["DEEPSEEK_API_KEY"] == "sk-abcFAKE=1"
+    assert cfg["AI_PROVIDER"] == "groq"
+    assert cfg["AI_API_KEY"] == "sk-abcFAKE=1"
+    assert cfg["AI_PROXY_URL"] == "https://proxy.example.com"
     assert cfg["COOLDOWN_SEC"] == "15"
     assert cfg["WAKE_DELAY_SEC"] == "0"
 
 
-def test_read_env_config_unknown_language_falls_back_to_ru(tmp_path, monkeypatch):
+def test_read_env_config_deepseek_key_fallback_and_unknown_language(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
-    env_file.write_text("APP_LANGUAGE=de\nALLOW_HARSH_QUOTES=1\n", encoding="utf-8")
+    env_file.write_text(
+        "APP_LANGUAGE=de\nALLOW_HARSH_QUOTES=1\nDEEPSEEK_API_KEY=sk-legacy-ds\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
 
     cfg = settings_window.read_env_config()
     assert cfg["APP_LANGUAGE"] == "ru"
+    assert cfg["AI_MODE"] == "true"
     assert cfg["ALLOW_HARSH_QUOTES"] == "true"
+    assert cfg["AI_API_KEY"] == "sk-legacy-ds"
 
 
 # --------------------------------------------------------------------------- #
@@ -93,7 +108,7 @@ def test_ps_encoded_utf16le_roundtrip():
 # GUI widget tests
 # --------------------------------------------------------------------------- #
 @pytest.mark.gui
-def test_settings_window_toggle_key_and_sticker_safety(qtbot, tmp_path, monkeypatch):
+def test_settings_window_advanced_panel_key_and_sticker_safety(qtbot, tmp_path, monkeypatch):
     assets_dir = tmp_path / "assets"
     assets_dir.mkdir()
     existing_sticker = assets_dir / "sticker.png"
@@ -107,11 +122,17 @@ def test_settings_window_toggle_key_and_sticker_safety(qtbot, tmp_path, monkeypa
     env_file = tmp_path / ".env"
     monkeypatch.setattr(settings_window, "ASSETS_DIR", assets_dir)
     monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "DB_FILE", tmp_path / "focusquote.db")
     monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
 
     win = settings_window.SettingsWindow()
     qtbot.addWidget(win)
     win.show()
+
+    # Advanced section is collapsed by default
+    assert win.advanced_panel.isVisible() is False
+    win.advanced_toggle_btn.click()
+    assert win.advanced_panel.isVisible() is True
 
     # API key visibility toggle
     assert win.api_key_input.echoMode() == QLineEdit.EchoMode.Password
@@ -135,9 +156,11 @@ def test_settings_window_toggle_key_and_sticker_safety(qtbot, tmp_path, monkeypa
 
 
 @pytest.mark.gui
-def test_settings_window_live_language_switching_and_save(qtbot, tmp_path, monkeypatch):
+def test_settings_window_live_language_switching_ai_mode_and_save(qtbot, tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
+    db_file = tmp_path / "focusquote.db"
     monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
     monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
     monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
 
@@ -149,27 +172,59 @@ def test_settings_window_live_language_switching_and_save(qtbot, tmp_path, monke
     win.lang_buttons["kk"].click()
     assert win.header_title_label.text() == "БАПТАУЛАР · FOCUSQUOTE"
     assert win.autostart_title_label.text() == "Автоіске қосу"
+    assert win.ai_mode_title_label.text() == "ЖИ-фразалар (тегін)"
+    assert win.sync_now_btn.text() == "Қазір жаңарту"
     assert win.harsh_title_label.text() == "Қатаң фразалар"
     assert win.cooldown_spin.suffix() == " с"
     assert win.test_btn.text() == "Терезені тексеру"
     assert win.save_btn.text() == "Сақтау"
+
+    # Toggle AI mode off and check description
+    win.ai_mode_toggle.setChecked(False)
+    assert win.sync_now_btn.isEnabled() is False
+    assert "тек кіріктірілген" in win.ai_stats_label.text()
 
     # Toggle harsh off and switch to English
     win.harsh_toggle.setChecked(False)
     win.lang_buttons["en"].click()
     assert win.header_title_label.text() == "SETTINGS · FOCUSQUOTE"
     assert win.autostart_title_label.text() == "Autostart"
+    assert win.ai_mode_title_label.text() == "AI quotes (free)"
     assert win.harsh_title_label.text() == "Blunt quotes"
     assert win.harsh_desc_label.text() == "Calm, neutral focus reminders only"
     assert win.cooldown_spin.suffix() == " s"
     assert win.test_btn.text() == "Preview card"
     assert win.save_btn.text() == "Save"
 
-    # Save and verify .env persistence
+    # Select OpenRouter inside Advanced and save
+    win.provider_buttons["openrouter"].click()
     win._on_save_clicked()
     assert win.toast_label.text() == "Saved"
     saved = settings_window.read_env_config()
     assert saved["APP_LANGUAGE"] == "en"
+    assert saved["AI_MODE"] == "false"
     assert saved["ALLOW_HARSH_QUOTES"] == "false"
+    assert saved["AI_PROVIDER"] == "openrouter"
+
+    win.close()
+
+
+@pytest.mark.gui
+def test_settings_window_manual_sync_updates_stats(qtbot, tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    db_file = tmp_path / "focusquote.db"
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
+    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(quote_store.QuoteStore, "sync_from_remote", lambda self, timeout=2.5: (True, 7))
+
+    win = settings_window.SettingsWindow()
+    qtbot.addWidget(win)
+    win.show()
+
+    win.sync_now_btn.click()
+    qtbot.waitUntil(lambda: win.sync_now_btn.isEnabled(), timeout=3000)
+    assert win.toast_label.text() == "+7"
 
     win.close()

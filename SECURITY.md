@@ -25,10 +25,10 @@ plan as soon as reasonably possible.
 
 ## Handling of Secrets
 
-FocusQuote optionally uses a DeepSeek API key. The key is stored **locally** in a
+FocusQuote optionally uses an AI API key. The key is stored **locally** in a
 `.env` file next to the application and is never transmitted anywhere except to
-the official DeepSeek API endpoint (`https://api.deepseek.com`). The `.env` file
+the configured AI API endpoint. The `.env` file
 is excluded from version control via `.gitignore`.
 
 Never commit your `.env` file or API key to the repository. If you believe a key
-has been exposed, revoke it immediately in your DeepSeek account dashboard.
+has been exposed, revoke it immediately in your AI provider account dashboard.

@@ -3,6 +3,10 @@
 
 # Runtime state and local Windows shortcuts (contain machine-specific paths)
 last_quote.txt
+focusquote.db
+focusquote.db-wal
+focusquote.db-shm
+daily_cache.json
 *.lnk
 
 # Optional user stickers (keep assets/icon.ico tracked)

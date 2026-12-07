@@ -6,6 +6,9 @@ on:
     paths:
       - "docs/**"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Daily AI Quotes"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +23,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy docs/ to GitHub Pages
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

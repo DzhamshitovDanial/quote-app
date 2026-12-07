@@ -3,8 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/ai_quotes_db.json"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "docs/ai_quotes_db.json"
   workflow_dispatch:
 
 permissions:

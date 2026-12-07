@@ -30,6 +30,8 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q
 
       - name: Build executable

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Autostart via Windows Task Scheduler on login, screen unlock, Modern Standby
   (S0) and classic sleep (S3) wake.
 - Offline quote database of 100 unique phrases with no-immediate-repeat logic.
-- Optional AI-generated quotes via the DeepSeek API.
+- Optional AI-generated quotes via an external AI API.
 - Settings window: autostart toggle, API key, cooldown timer, wake delay,
   sticker picker and live preview.
 - Single-instance mutex protection and multi-monitor centering.

@@ -27,6 +27,8 @@ datas = [
 hiddenimports = [
     "settings_window",
     "i18n",
+    "quote_store",
+    "text_utils",
     "PyQt6.QtCore",
     "PyQt6.QtGui",
     "PyQt6.QtWidgets",

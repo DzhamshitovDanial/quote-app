@@ -55,9 +55,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import text_utils
 from i18n import DEFAULT_LANGUAGE, normalize_language, parse_bool, tr
+from quote_store import QuoteStore
 
 __version__ = "1.0.0"
+
 
 def _resolve_resource_dir() -> Path:
     """Return directory containing bundled read-only resources (quotes.json, assets, scripts)."""
@@ -85,7 +88,7 @@ def _is_dir_writable(path: Path) -> bool:
 
 
 def _resolve_state_dir(fallback_dir: Path | None = None) -> Path:
-    """Return a writable directory for runtime state (last_quote.txt).
+    """Return a writable directory for runtime state.
 
     Uses %LOCALAPPDATA%\\FocusQuote on Windows so the app keeps working when
     installed into a read-only location such as Program Files. Falls back to
@@ -103,7 +106,7 @@ def _resolve_state_dir(fallback_dir: Path | None = None) -> Path:
 
 
 def _resolve_config_dir(app_dir: Path, state_dir: Path) -> Path:
-    """Return writable directory for .env and user stickers."""
+    """Return writable directory for .env, focusquote.db, and user stickers."""
     if getattr(sys, "frozen", False):
         return app_dir if _is_dir_writable(app_dir) else state_dir
     return app_dir
@@ -116,6 +119,7 @@ STATE_DIR = _resolve_state_dir(APP_DIR)
 CONFIG_DIR = _resolve_config_dir(APP_DIR, STATE_DIR)
 
 QUOTES_FILE = RESOURCE_DIR / "quotes.json"
+DB_FILE = CONFIG_DIR / "focusquote.db"
 ASSETS_DIR = CONFIG_DIR / "assets"
 RESOURCE_ASSETS_DIR = RESOURCE_DIR / "assets"
 _bundled_icon = RESOURCE_ASSETS_DIR / "icon.ico"
@@ -123,8 +127,14 @@ ICON_FILE = _bundled_icon if _bundled_icon.is_file() else (ASSETS_DIR / "icon.ic
 ENV_FILE = CONFIG_DIR / ".env"
 LAST_QUOTE_FILE = STATE_DIR / "last_quote.txt"
 
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-DEEPSEEK_MODEL = "deepseek-chat"
+DEFAULT_AI_PROVIDER = "deepseek"
+AI_PROVIDERS: dict[str, tuple[str, str, str]] = {
+    "deepseek": ("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
+    "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "deepseek/deepseek-chat"),
+    "groq": ("Groq", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+}
+AI_API_URL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][1]
+AI_MODEL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][2]
 API_TIMEOUT_SEC = 4.0
 
 ERROR_ALREADY_EXISTS = 183
@@ -193,25 +203,28 @@ SYSTEM_PROMPTS: dict[str, str] = {
 }
 SYSTEM_PROMPT = SYSTEM_PROMPTS["ru"]
 
-# Формат: (вес_вероятности, is_harsh, текст_промпта)
-# Сумма весов = 100, удобно думать о них как о процентах.
-USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
+# Формат: (вес_вероятности, is_harsh, category, текст_промпта)
+# Сумма весов = 100.
+USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str, str]]] = {
     "kk": [
         (
             25,
             False,
+            "question",
             "Істі бастамас бұрын бір нақты тапсырманы таңдауға көмектесетін қысқа, "
             "дәл сұрақ жаз (5–13 сөз). Сабырлы, іскерлік үнде.",
         ),
         (
             15,
             False,
+            "mantra",
             "Жұмыс алдында ойды жинақтайтын өте қысқа, нақты нұсқау жаз (3–9 сөз). "
             "Артық пафоссыз және сусыз.",
         ),
         (
             20,
             False,
+            "study",
             "Оқуға немесе есте сақтауға арналған бір нақты, пайдалы кеңес бер (10–20 сөз). "
             "Шынайы әдістерге сүйен: белсенді еске түсіру, өз сөзіңмен айтып беру, "
             "теориядан бұрын есеп шығару, қателерді талдау, тақырыптарды кезектестіру, өзін-өзі тексеру. "
@@ -220,6 +233,7 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             False,
+            "stoic",
             "Практикалық стоицизм рухындағы қысқа ой жаз (8–18 сөз): "
             "тек өз әрекетіңді бақылау, уақыттың өткіншілігі, қиындыққа сабырмен қарау "
             "немесе артық уайымнан бас тарту туралы. Заманауи табиғи тілмен, философтардың "
@@ -228,6 +242,7 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             True,
+            "harsh",
             "Еріншектікті, сылтау іздеуді және созбалаңдықты тиятын өткір, тура, "
             "сөйлеу тіліндегі сергітетін сөз жаз (5–14 сөз). Жеке басты қорламай, "
             "қатаң айт. Үлгі үн: «Сылтауың ешкімге керек емес. Өзің үшін жаса.»",
@@ -237,18 +252,21 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             25,
             False,
+            "question",
             "Напиши короткий точный вопрос (5–13 слов), который помогает сразу выбрать "
             "одну конкретную задачу перед стартом. Тон спокойный, деловой.",
         ),
         (
             15,
             False,
+            "mantra",
             "Напиши очень короткую чёткую установку (3–9 слов) перед началом работы. "
             "Без воды и пафоса.",
         ),
         (
             20,
             False,
+            "study",
             "Дай один небанальный, практический совет для учёбы или запоминания (10–20 слов). "
             "Опирайся на реальные техники: активное припоминание, пересказ своими словами, "
             "решение задачи до чтения теории, разбор ошибок, чередование тем, самотестирование. "
@@ -257,6 +275,7 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             False,
+            "stoic",
             "Напиши короткую мысль в духе практического стоицизма (8–18 слов): "
             "про контроль только над своими действиями, быстротечность времени, "
             "спокойное отношение к трудности или отказ от лишней тревоги. "
@@ -266,6 +285,7 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             True,
+            "harsh",
             "Напиши жёсткий, резкий, разговорный пинок (5–14 слов), чтобы отбить желание "
             "лениться, ныть и придумывать отмазки. Допустимы грубоватые слова вроде "
             "«фигня», «плевать», «тупить», «хватит мяться», «чёрт», но без оскорблений "
@@ -276,18 +296,21 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             25,
             False,
+            "question",
             "Write a short, sharp question (5–13 words) that helps pick one concrete task "
             "right before starting. Calm, matter-of-fact tone.",
         ),
         (
             15,
             False,
+            "mantra",
             "Write a crisp, punchy starting directive (3–9 words) before work begins. "
             "No fluff or melodrama.",
         ),
         (
             20,
             False,
+            "study",
             "Give one non-obvious, practical tip for studying or retention (10–20 words). "
             "Base it on real techniques: active recall, Feynman-style self-explanation, "
             "solving a problem before reading theory, error analysis, interleaving, self-testing. "
@@ -296,6 +319,7 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             False,
+            "stoic",
             "Write a brief thought in the spirit of practical stoicism (8–18 words): "
             "controlling only your own actions, the swift passing of time, calm acceptance "
             "of difficulty, or dropping needless anxiety. Modern plain English, no archaisms, "
@@ -304,13 +328,14 @@ USER_PROMPT_VARIATIONS_BY_LANG: dict[str, list[tuple[int, bool, str]]] = {
         (
             20,
             True,
+            "harsh",
             "Write a blunt, gritty, conversational wake-up call (5–14 words) to shut down "
             "laziness and excuses. Direct punchy language is fine, without personal insults. "
             "Tone example: 'Nobody cares about your excuses. Do it for yourself.'",
         ),
     ],
 }
-USER_PROMPT_VARIATIONS = [(w, p) for w, _, p in USER_PROMPT_VARIATIONS_BY_LANG["ru"]]
+USER_PROMPT_VARIATIONS = [(w, p) for w, _, _, p in USER_PROMPT_VARIATIONS_BY_LANG["ru"]]
 
 _ANTI_REPEAT_PREFIX: dict[str, str] = {
     "kk": "Мына соңғы фразалардың мағынасы мен сөз тіркестерін қайталама:",
@@ -319,12 +344,42 @@ _ANTI_REPEAT_PREFIX: dict[str, str] = {
 }
 
 
-def pick_user_prompt(
+def normalize_provider(raw: str | None) -> str:
+    """Normalize AI provider slug to one of ('deepseek', 'openrouter', 'groq')."""
+    cleaned = str(raw or "").strip().lower()
+    if cleaned in AI_PROVIDERS:
+        return cleaned
+    return DEFAULT_AI_PROVIDER
+
+
+def get_provider_display_name(provider: str | None) -> str:
+    """Return human-readable provider label."""
+    code = normalize_provider(provider)
+    return AI_PROVIDERS[code][0]
+
+
+def get_api_key_from_env() -> str:
+    """Read AI_API_KEY with backward-compatible fallback to DEEPSEEK_API_KEY."""
+    return (os.getenv("AI_API_KEY") or os.getenv("DEEPSEEK_API_KEY") or "").strip()
+
+
+def format_short_date(iso_date: str | None) -> str:
+    """Convert YYYY-MM-DD to DD.MM for compact display in the popup subtitle."""
+    raw = str(iso_date or "").strip()
+    if not raw:
+        return ""
+    match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", raw)
+    if match:
+        return f"{match.group(3)}.{match.group(2)}"
+    return raw[:10]
+
+
+def pick_user_prompt_with_category(
     recent_quotes: list[str] | None = None,
     lang: str = DEFAULT_LANGUAGE,
     allow_harsh: bool = True,
-) -> str:
-    """Pick a weighted user prompt for the given language, optionally excluding harsh prompts."""
+) -> tuple[str, str]:
+    """Pick a weighted (category, prompt) tuple for the given language."""
     code = normalize_language(lang)
     items = USER_PROMPT_VARIATIONS_BY_LANG.get(code, USER_PROMPT_VARIATIONS_BY_LANG[DEFAULT_LANGUAGE])
     if not allow_harsh:
@@ -332,15 +387,29 @@ def pick_user_prompt(
         if filtered:
             items = filtered
 
-    weights = [w for w, _, _ in items]
-    prompts = [p for _, _, p in items]
-    prompt = random.choices(prompts, weights=weights, k=1)[0]
+    weights = [w for w, _, _, _ in items]
+    categories_and_prompts = [(cat, p) for _, _, cat, p in items]
+    category, prompt = random.choices(categories_and_prompts, weights=weights, k=1)[0]
 
     if recent_quotes:
         tail = "\n".join(f"- {q}" for q in recent_quotes[-8:])
         prefix = _ANTI_REPEAT_PREFIX.get(code, _ANTI_REPEAT_PREFIX[DEFAULT_LANGUAGE])
         prompt += f"\n{prefix}\n{tail}"
 
+    return category, prompt
+
+
+def pick_user_prompt(
+    recent_quotes: list[str] | None = None,
+    lang: str = DEFAULT_LANGUAGE,
+    allow_harsh: bool = True,
+) -> str:
+    """Pick a weighted user prompt for the given language, optionally excluding harsh prompts."""
+    _, prompt = pick_user_prompt_with_category(
+        recent_quotes=recent_quotes,
+        lang=lang,
+        allow_harsh=allow_harsh,
+    )
     return prompt
 
 
@@ -399,43 +468,57 @@ def release_single_instance_mutex(handle: int | None) -> None:
 
 def clean_ai_quote(raw_text: str) -> str | None:
     """Normalize and validate an AI-generated quote."""
-    text = re.sub(r"\s+", " ", raw_text).strip()
-    text = re.sub(r"^\d+[.)]\s+", "", text)
-    text = text.strip("\"'«»„“”`*•—- ")
-    if not text or len(text) > 160:
+    text = text_utils.clean_quote_text(raw_text)
+    if not text or len(text) > text_utils.MAX_CHARS:
         return None
     return text
 
 
-def fetch_ai_quote(
+def _request_ai_quote(
     api_key: str,
     lang: str = DEFAULT_LANGUAGE,
     allow_harsh: bool = True,
-) -> str | None:
-    """Fetch a single quote from DeepSeek API with a 4.0s timeout."""
-    if not api_key or not api_key.isascii():
+    provider: str = DEFAULT_AI_PROVIDER,
+    proxy_url: str = "",
+    recent_quotes: list[str] | None = None,
+) -> tuple[str, str] | None:
+    """Fetch a single live quote + category from the configured AI API or proxy."""
+    clean_key = (api_key or "").strip()
+    clean_proxy = (proxy_url or "").strip()
+    if not clean_key and not clean_proxy:
+        return None
+    if clean_key and not clean_key.isascii():
         return None
 
     code = normalize_language(lang)
-    system_prompt = SYSTEM_PROMPTS.get(code, SYSTEM_PROMPTS[DEFAULT_LANGUAGE])
+    provider_code = normalize_provider(provider)
+    _, default_url, model_name = AI_PROVIDERS[provider_code]
+    target_url = clean_proxy or default_url
 
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    system_prompt = SYSTEM_PROMPTS.get(code, SYSTEM_PROMPTS[DEFAULT_LANGUAGE])
+    category, user_prompt = pick_user_prompt_with_category(
+        recent_quotes=recent_quotes,
+        lang=code,
+        allow_harsh=allow_harsh,
+    )
+
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if clean_key:
+        headers["Authorization"] = f"Bearer {clean_key}"
+
     payload = {
-        "model": DEEPSEEK_MODEL,
+        "model": model_name,
         "messages": [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": pick_user_prompt(lang=code, allow_harsh=allow_harsh)},
+            {"role": "user", "content": user_prompt},
         ],
         "temperature": 1.1,
-        "max_tokens": 60,
+        "max_tokens": 120,
     }
 
     try:
         response = requests.post(
-            DEEPSEEK_API_URL,
+            target_url,
             headers=headers,
             json=payload,
             timeout=(2.5, API_TIMEOUT_SEC),
@@ -446,9 +529,38 @@ def fetch_ai_quote(
         content = data["choices"][0]["message"]["content"]
         if not isinstance(content, str):
             return None
-        return clean_ai_quote(content)
+        cleaned = clean_ai_quote(content)
+        if not cleaned or not text_utils.validate_quote(cleaned, code):
+            return None
+        return cleaned, category
     except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
         return None
+
+
+def fetch_ai_quote(
+    api_key: str,
+    lang: str = DEFAULT_LANGUAGE,
+    allow_harsh: bool = True,
+    provider: str = DEFAULT_AI_PROVIDER,
+    proxy_url: str = "",
+    recent_quotes: list[str] | None = None,
+) -> str | None:
+    """Fetch a single quote from the AI API with a 4.0s timeout."""
+    result = _request_ai_quote(
+        api_key=api_key,
+        lang=lang,
+        allow_harsh=allow_harsh,
+        provider=provider,
+        proxy_url=proxy_url,
+        recent_quotes=recent_quotes,
+    )
+    return result[0] if result is not None else None
+
+
+def _extract_quote_text(item: object) -> str:
+    if isinstance(item, dict):
+        return str(item.get("text") or "").strip()
+    return str(item).strip()
 
 
 def load_local_quotes(lang: str = DEFAULT_LANGUAGE) -> list[str]:
@@ -461,11 +573,13 @@ def load_local_quotes(lang: str = DEFAULT_LANGUAGE) -> list[str]:
             if not isinstance(selected, list) or not selected:
                 selected = raw.get(DEFAULT_LANGUAGE)
             if isinstance(selected, list):
-                quotes = [str(item).strip() for item in selected if str(item).strip()]
+                quotes = [_extract_quote_text(item) for item in selected]
+                quotes = [q for q in quotes if q]
                 if quotes:
                     return quotes
         elif isinstance(raw, list):
-            quotes = [str(item).strip() for item in raw if str(item).strip()]
+            quotes = [_extract_quote_text(item) for item in raw]
+            quotes = [q for q in quotes if q]
             if quotes:
                 return quotes
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
@@ -504,13 +618,21 @@ def get_quote(
     wake_delay: float = 0.0,
     lang: str = DEFAULT_LANGUAGE,
     allow_harsh: bool = True,
+    provider: str = DEFAULT_AI_PROVIDER,
+    proxy_url: str = "",
 ) -> tuple[str, bool]:
     """Return (quote_text, is_ai), falling back to local quotes on any failure."""
     code = normalize_language(lang)
-    if not use_offline and api_key:
+    if not use_offline and (api_key or proxy_url):
         if wake_delay > 0:
             time.sleep(wake_delay)
-        ai_quote = fetch_ai_quote(api_key, lang=code, allow_harsh=allow_harsh)
+        ai_quote = fetch_ai_quote(
+            api_key,
+            lang=code,
+            allow_harsh=allow_harsh,
+            provider=provider,
+            proxy_url=proxy_url,
+        )
         if ai_quote:
             return ai_quote, True
     return get_offline_quote(lang=code), False
@@ -518,8 +640,6 @@ def get_quote(
 
 def build_gear_icon(color: str = "#FAFAFA", size: int = 36) -> QIcon:
     """Render a crisp monochrome gear icon to avoid Windows color emoji fallback."""
-    import math
-
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -582,10 +702,47 @@ def load_rounded_sticker(max_width: int = 424, max_height: int = 120, radius: in
     return None
 
 
+class SyncWorker(QThread):
+    """Quiet background worker that syncs shared AI quotes into SQLite after wake delay."""
+
+    sync_finished = pyqtSignal(bool, int, str)
+
+    def __init__(
+        self,
+        db_path: Path,
+        quotes_file: Path,
+        delay_sec: float = 0.0,
+        lang: str = DEFAULT_LANGUAGE,
+    ) -> None:
+        super().__init__()
+        self._db_path = Path(db_path)
+        self._quotes_file = Path(quotes_file)
+        self._delay_sec = max(0.0, float(delay_sec))
+        self._lang = normalize_language(lang)
+
+    def run(self) -> None:
+        if self._delay_sec > 0:
+            deadline = time.monotonic() + self._delay_sec
+            while time.monotonic() < deadline:
+                if self.isInterruptionRequested():
+                    return
+                self.msleep(50)
+
+        if self.isInterruptionRequested():
+            return
+
+        store = QuoteStore(self._db_path, self._quotes_file)
+        ok, added = store.sync_from_remote(timeout=2.5)
+        stats = store.get_stats(self._lang)
+        remote_updated_at = str(stats.get("remote_updated_at") or "")
+        self.sync_finished.emit(ok, added, remote_updated_at)
+
+
 class QuoteWorker(QThread):
-    """Background worker for refreshing quotes without freezing the UI."""
+    """Background worker for live AI quote generation with SQLite fallback."""
 
     quote_ready = pyqtSignal(str, bool)
+    quote_details_ready = pyqtSignal(str, str, str)
 
     def __init__(
         self,
@@ -593,22 +750,60 @@ class QuoteWorker(QThread):
         use_offline: bool,
         lang: str = DEFAULT_LANGUAGE,
         allow_harsh: bool = True,
+        provider: str = DEFAULT_AI_PROVIDER,
+        proxy_url: str = "",
+        db_path: Path | None = None,
+        quotes_file: Path | None = None,
+        ai_mode: bool = True,
     ) -> None:
         super().__init__()
         self._api_key = api_key
         self._use_offline = use_offline
         self._lang = normalize_language(lang)
         self._allow_harsh = allow_harsh
+        self._provider = normalize_provider(provider)
+        self._proxy_url = proxy_url
+        self._db_path = Path(db_path) if db_path is not None else DB_FILE
+        self._quotes_file = Path(quotes_file) if quotes_file is not None else QUOTES_FILE
+        self._ai_mode = ai_mode
 
     def run(self) -> None:
-        quote_text, is_ai = get_quote(
-            self._api_key,
-            use_offline=self._use_offline,
-            wake_delay=0.0,
-            lang=self._lang,
+        store = QuoteStore(self._db_path, self._quotes_file)
+        store.import_builtin_quotes()
+        recent_quotes = store.get_recent_quotes(self._lang, limit=8)
+
+        if not self._use_offline and (self._api_key or self._proxy_url):
+            live_result = _request_ai_quote(
+                api_key=self._api_key,
+                lang=self._lang,
+                allow_harsh=self._allow_harsh,
+                provider=self._provider,
+                proxy_url=self._proxy_url,
+                recent_quotes=recent_quotes,
+            )
+            if live_result is not None:
+                text, category = live_result
+                store.add_live_ai_quote(self._lang, text, category=category, mark_seen=True)
+                self.quote_ready.emit(text, True)
+                self.quote_details_ready.emit(text, "live_ai", "")
+                return
+
+        record = store.next_quote(
+            self._lang,
+            ai_mode=(self._ai_mode and not self._use_offline),
             allow_harsh=self._allow_harsh,
         )
-        self.quote_ready.emit(quote_text, is_ai)
+        if record is not None:
+            stats = store.get_stats(self._lang, allow_harsh=self._allow_harsh)
+            remote_updated = str(stats.get("remote_updated_at") or "")
+            is_ai = record.source in ("shared_ai", "live_ai")
+            self.quote_ready.emit(record.text, is_ai)
+            self.quote_details_ready.emit(record.text, record.source, remote_updated)
+            return
+
+        fallback = get_offline_quote(self._lang)
+        self.quote_ready.emit(fallback, False)
+        self.quote_details_ready.emit(fallback, "builtin", "")
 
 
 class FocusQuoteWindow(QWidget):
@@ -628,6 +823,15 @@ class FocusQuoteWindow(QWidget):
         on_mutex_handoff: Callable[[], bool] | None = None,
         lang: str = DEFAULT_LANGUAGE,
         allow_harsh: bool = True,
+        *,
+        initial_source: str | None = None,
+        remote_updated_at: str = "",
+        ai_provider: str = DEFAULT_AI_PROVIDER,
+        proxy_url: str = "",
+        ai_mode: bool = True,
+        store: QuoteStore | None = None,
+        start_background_sync: bool = False,
+        sync_delay_sec: float = 0.0,
     ) -> None:
         super().__init__()
         self._api_key = api_key
@@ -637,21 +841,32 @@ class FocusQuoteWindow(QWidget):
         self._on_mutex_handoff = on_mutex_handoff
         self._lang = normalize_language(lang)
         self._allow_harsh = allow_harsh
+        self._ai_provider = normalize_provider(ai_provider)
+        self._proxy_url = proxy_url
+        self._ai_mode = ai_mode
+        self._store = store
+        self._remote_updated_at = remote_updated_at
         self._opening_settings = False
         self._force_close = False
         self._can_close = self._cooldown_sec <= 0.0
         self._drag_offset: QPoint | None = None
         self._worker: QuoteWorker | None = None
+        self._sync_worker: SyncWorker | None = None
         self._cooldown_start = time.monotonic()
         self._fade_in_anim: QPropertyAnimation | None = None
         self._fade_out_anim: QVariantAnimation | None = None
 
+        resolved_source = initial_source or ("live_ai" if initial_is_ai else "builtin")
+
         self._setup_window()
         self._build_ui()
-        self._apply_quote(initial_quote, initial_is_ai)
+        self._apply_quote(initial_quote, resolved_source, remote_updated_at)
         self._update_time_label()
         self._setup_timers()
         self.center_on_active_monitor()
+
+        if start_background_sync and self._store is not None and not self._use_offline and self._ai_mode:
+            self._start_sync_worker(sync_delay_sec)
 
     def _setup_window(self) -> None:
         self.setWindowFlags(
@@ -989,14 +1204,22 @@ class FocusQuoteWindow(QWidget):
             "border: none;"
         )
 
-    def _apply_quote(self, quote_text: str, is_ai: bool) -> None:
+    def _format_source_label(self, source: str, remote_updated_at: str = "") -> str:
+        if source == "shared_ai":
+            short_date = format_short_date(remote_updated_at or self._remote_updated_at)
+            if short_date:
+                return tr(self._lang, "source_ai_cached", date=short_date)
+            return tr(self._lang, "source_ai_shared")
+        if source == "live_ai":
+            provider_name = get_provider_display_name(self._ai_provider)
+            return tr(self._lang, "source_ai_provider", provider=provider_name)
+        return tr(self._lang, "source_offline")
+
+    def _apply_quote(self, quote_text: str, source: str, remote_updated_at: str = "") -> None:
+        is_ai = source in ("shared_ai", "live_ai")
         dot_color = "#22C55E" if is_ai else "#F59E0B"
         status_text = tr(self._lang, "status_ai") if is_ai else tr(self._lang, "status_offline")
-        source_text = (
-            tr(self._lang, "source_ai_provider", provider="DeepSeek")
-            if is_ai
-            else tr(self._lang, "source_offline")
-        )
+        source_text = self._format_source_label(source, remote_updated_at)
 
         self.status_dot.setStyleSheet(
             f"background-color: {dot_color}; border-radius: 4px; border: none;"
@@ -1006,22 +1229,62 @@ class FocusQuoteWindow(QWidget):
         escaped = html.escape(quote_text)
         self.quote_label.setText(f'<div style="line-height: 132%;">{escaped}</div>')
 
+    def _start_sync_worker(self, delay_sec: float) -> None:
+        if self._store is None:
+            return
+        if self._sync_worker is not None and self._sync_worker.isRunning():
+            return
+        self._sync_worker = SyncWorker(
+            db_path=self._store.db_path,
+            quotes_file=self._store.quotes_file or QUOTES_FILE,
+            delay_sec=delay_sec,
+            lang=self._lang,
+        )
+        self._sync_worker.sync_finished.connect(self._on_background_sync_finished)
+        self._sync_worker.start()
+
+    def _on_background_sync_finished(self, ok: bool, added: int, remote_updated_at: str) -> None:
+        if ok and remote_updated_at:
+            self._remote_updated_at = remote_updated_at
+
     def _on_refresh_clicked(self) -> None:
         if self._worker is not None and self._worker.isRunning():
             return
+
+        has_live_ai = not self._use_offline and bool(self._api_key or self._proxy_url)
+        if not has_live_ai and self._store is not None:
+            record = self._store.next_quote(
+                self._lang,
+                ai_mode=(self._ai_mode and not self._use_offline),
+                allow_harsh=self._allow_harsh,
+            )
+            if record is not None:
+                stats = self._store.get_stats(self._lang, allow_harsh=self._allow_harsh)
+                remote_updated = str(stats.get("remote_updated_at") or self._remote_updated_at)
+                self._apply_quote(record.text, record.source, remote_updated)
+                self.center_on_active_monitor()
+                return
+
         self.refresh_btn.setEnabled(False)
         self._worker = QuoteWorker(
             self._api_key,
             self._use_offline,
             lang=self._lang,
             allow_harsh=self._allow_harsh,
+            provider=self._ai_provider,
+            proxy_url=self._proxy_url,
+            db_path=self._store.db_path if self._store is not None else DB_FILE,
+            quotes_file=(self._store.quotes_file if self._store is not None else QUOTES_FILE) or QUOTES_FILE,
+            ai_mode=self._ai_mode,
         )
-        self._worker.quote_ready.connect(self._on_quote_refreshed)
+        self._worker.quote_details_ready.connect(self._on_quote_refreshed)
         self._worker.finished.connect(self._on_worker_finished)
         self._worker.start()
 
-    def _on_quote_refreshed(self, quote_text: str, is_ai: bool) -> None:
-        self._apply_quote(quote_text, is_ai)
+    def _on_quote_refreshed(self, quote_text: str, source: str, remote_updated_at: str) -> None:
+        if remote_updated_at:
+            self._remote_updated_at = remote_updated_at
+        self._apply_quote(quote_text, source, remote_updated_at)
         self.center_on_active_monitor()
 
     def _on_worker_finished(self) -> None:
@@ -1117,6 +1380,29 @@ class FocusQuoteWindow(QWidget):
             return
         super().mouseReleaseEvent(event)
 
+    def _stop_threads(self) -> None:
+        if self._worker is not None:
+            try:
+                self._worker.quote_details_ready.disconnect(self._on_quote_refreshed)
+            except TypeError:
+                pass
+            try:
+                self._worker.finished.disconnect(self._on_worker_finished)
+            except TypeError:
+                pass
+            if self._worker.isRunning():
+                self._worker.requestInterruption()
+                self._worker.wait(5500)
+
+        if self._sync_worker is not None:
+            try:
+                self._sync_worker.sync_finished.disconnect(self._on_background_sync_finished)
+            except TypeError:
+                pass
+            if self._sync_worker.isRunning():
+                self._sync_worker.requestInterruption()
+                self._sync_worker.wait(3500)
+
     def closeEvent(self, event) -> None:
         if not self._can_close and not self._force_close:
             event.ignore()
@@ -1128,17 +1414,7 @@ class FocusQuoteWindow(QWidget):
             self._fade_in_anim.stop()
         if self._fade_out_anim is not None:
             self._fade_out_anim.stop()
-        if self._worker is not None:
-            try:
-                self._worker.quote_ready.disconnect(self._on_quote_refreshed)
-            except TypeError:
-                pass
-            try:
-                self._worker.finished.disconnect(self._on_worker_finished)
-            except TypeError:
-                pass
-            if self._worker.isRunning():
-                self._worker.wait(5500)
+        self._stop_threads()
         super().closeEvent(event)
         if not self._opening_settings and self._on_open_settings is None:
             QApplication.quit()
@@ -1149,12 +1425,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--offline",
         action="store_true",
-        help="Force offline quote mode without calling DeepSeek API",
+        help="Force offline quote mode without calling remote AI sources",
     )
     parser.add_argument(
         "--no-delay",
         action="store_true",
-        help="Skip WAKE_DELAY_SEC before fetching the quote",
+        help="Skip WAKE_DELAY_SEC before background sync",
     )
     parser.add_argument(
         "--settings",
@@ -1199,30 +1475,64 @@ def main() -> int:
             settings_window.show_with_fade()
             return app.exec()
 
-        api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+        api_key = get_api_key_from_env()
+        ai_mode = parse_bool(os.getenv("AI_MODE"), default=True)
+        allow_harsh = parse_bool(os.getenv("ALLOW_HARSH_QUOTES"), default=True)
+        sync_interval_hours = parse_non_negative_float(os.getenv("SYNC_INTERVAL_HOURS"), 12.0)
         cooldown_sec = parse_non_negative_float(os.getenv("COOLDOWN_SEC"), 3.0)
         wake_delay_sec = parse_non_negative_float(os.getenv("WAKE_DELAY_SEC"), 2.0)
         lang = normalize_language(os.getenv("APP_LANGUAGE"))
-        allow_harsh = parse_bool(os.getenv("ALLOW_HARSH_QUOTES"), default=True)
+        ai_provider = normalize_provider(os.getenv("AI_PROVIDER"))
+        proxy_url = os.getenv("AI_PROXY_URL", "").strip()
 
-        effective_delay = 0.0 if (args.no_delay or args.offline or not api_key) else wake_delay_sec
-        initial_quote, initial_is_ai = get_quote(
-            api_key=api_key,
-            use_offline=args.offline,
-            wake_delay=effective_delay,
-            lang=lang,
+        store = QuoteStore(DB_FILE, QUOTES_FILE)
+        store.import_builtin_quotes()
+
+        did_initial_sync = False
+        if ai_mode and not args.offline and store.count_shared_ai(lang) == 0:
+            store.sync_from_remote(timeout=2.5)
+            did_initial_sync = True
+
+        record = store.next_quote(
+            lang,
+            ai_mode=(ai_mode and not args.offline),
             allow_harsh=allow_harsh,
         )
+        if record is not None:
+            initial_quote = record.text
+            initial_source = record.source
+        else:
+            initial_quote = get_offline_quote(lang)
+            initial_source = "builtin"
+
+        stats = store.get_stats(lang, allow_harsh=allow_harsh)
+        remote_updated_at = str(stats.get("remote_updated_at") or "")
+
+        should_bg_sync = (
+            ai_mode
+            and not args.offline
+            and not did_initial_sync
+            and store.needs_sync(sync_interval_hours)
+        )
+        sync_delay_sec = 0.0 if args.no_delay else wake_delay_sec
 
         window = FocusQuoteWindow(
             initial_quote=initial_quote,
-            initial_is_ai=initial_is_ai,
+            initial_is_ai=(initial_source in ("shared_ai", "live_ai")),
             api_key=api_key,
             use_offline=args.offline,
             cooldown_sec=cooldown_sec,
             on_mutex_handoff=_handoff_to_settings_mutex,
             lang=lang,
             allow_harsh=allow_harsh,
+            initial_source=initial_source,
+            remote_updated_at=remote_updated_at,
+            ai_provider=ai_provider,
+            proxy_url=proxy_url,
+            ai_mode=ai_mode,
+            store=store,
+            start_background_sync=should_bg_sync,
+            sync_delay_sec=sync_delay_sec,
         )
         window.show_with_fade()
         return app.exec()
