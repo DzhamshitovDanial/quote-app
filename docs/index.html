@@ -1,30 +1,44 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FocusQuote — отрезвляющая карточка против прокрастинации</title>
+    <title>FocusQuote — One honest reminder before you start scrolling</title>
     <meta name="description"
-        content="FocusQuote — лёгкое приложение для Windows 11, которое при входе, разблокировке и выходе из сна показывает жёсткую фразу против прокрастинации и бесконечного скролла." />
+        content="A small Windows 11 app that shows one short reminder every time you open your laptop, then closes completely." />
     <meta property="og:title" content="FocusQuote" />
-    <meta property="og:description" content="Отрезвляющая карточка против прокрастинации для Windows 11." />
+    <meta property="og:description"
+        content="One short reminder every time you open your Windows 11 laptop." />
     <meta property="og:type" content="website" />
     <link rel="icon" href="assets/icon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
     <style>
         :root {
-            --bg: #09090B;
-            --card: #18181B;
-            --card-2: #1F1F23;
-            --border: #27272A;
-            --text: #FAFAFA;
-            --muted: #A1A1AA;
-            --dim: #71717A;
+            --bg: #0A0A0C;
+            --surface: #111114;
+            --card: #16161A;
+            --card-elevated: #1C1C21;
+            --border: #232329;
+            --border-strong: #32323A;
+            --text: #F4F4F5;
+            --text-secondary: #A1A1AA;
+            --text-muted: #6E6E78;
+            --accent: #FAFAFA;
+            --accent-hover: #E4E4E7;
             --green: #22C55E;
             --amber: #F59E0B;
+            --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
         }
 
-        * {
+        *,
+        *::before,
+        *::after {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
@@ -32,14 +46,17 @@
 
         html {
             scroll-behavior: smooth;
+            background: var(--bg);
         }
 
         body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            font-family: var(--font-sans);
             background: var(--bg);
             color: var(--text);
-            line-height: 1.6;
+            line-height: 1.55;
             -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
         }
 
         a {
@@ -47,19 +64,34 @@
             text-decoration: none;
         }
 
-        .wrap {
-            max-width: 1040px;
-            margin: 0 auto;
-            padding: 0 24px;
+        button {
+            font: inherit;
+            color: inherit;
+            background: none;
+            border: none;
+            cursor: pointer;
         }
 
-        /* Nav */
+        a:focus-visible,
+        button:focus-visible {
+            outline: 2px solid var(--text-secondary);
+            outline-offset: 2px;
+        }
+
+        .wrap {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 28px;
+        }
+
+        /* Header */
         header.nav {
             position: sticky;
             top: 0;
             z-index: 50;
-            backdrop-filter: blur(12px);
-            background: rgba(9, 9, 11, 0.72);
+            background: rgba(10, 10, 12, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             border-bottom: 1px solid var(--border);
         }
 
@@ -67,197 +99,307 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 64px;
+            height: 60px;
+            gap: 16px;
         }
 
         .brand {
-            display: flex;
+            display: inline-flex;
             align-items: center;
             gap: 10px;
-            font-weight: 700;
-            letter-spacing: 0.5px;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            flex-shrink: 0;
         }
 
-        .brand .dot {
-            width: 10px;
-            height: 10px;
+        .brand-mark {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: var(--card-elevated);
+            border: 1px solid var(--border-strong);
+            display: grid;
+            place-items: center;
+        }
+
+        .brand-mark span {
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
-            background: var(--green);
-            box-shadow: 0 0 12px var(--green);
+            background: var(--text);
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 18px;
         }
 
         .nav-links {
             display: flex;
+            align-items: center;
             gap: 22px;
-            font-size: 14px;
-            color: var(--muted);
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            margin-right: 4px;
+        }
+
+        .nav-links a {
+            transition: color 0.15s ease;
         }
 
         .nav-links a:hover {
             color: var(--text);
         }
 
-        @media (max-width: 640px) {
-            .nav-links {
-                display: none;
-            }
+        .lang-switch {
+            display: inline-flex;
+            align-items: center;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            padding: 2px;
+            gap: 2px;
+            height: 34px;
+        }
+
+        .lang-switch button {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            padding: 0 9px;
+            height: 28px;
+            border-radius: 6px;
+            color: var(--text-muted);
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .lang-switch button:hover:not(.active) {
+            color: var(--text-secondary);
+        }
+
+        .lang-switch button.active {
+            background: #27272D;
+            color: var(--text);
+        }
+
+        .nav-dl {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 34px;
+            padding: 0 14px;
+            border-radius: 8px;
+            background: var(--card-elevated);
+            border: 1px solid var(--border-strong);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+            transition: background 0.15s ease, border-color 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .nav-dl:hover {
+            background: #25252C;
+            border-color: #42424C;
         }
 
         /* Hero */
         .hero {
-            padding: 96px 0 72px;
-            text-align: center;
-        }
-
-        .badge {
-            display: inline-flex;
+            padding: 84px 0 88px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+            gap: 56px;
             align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 1px;
-            color: var(--muted);
-            border: 1px solid var(--border);
-            background: var(--card);
-            padding: 6px 14px;
-            border-radius: 999px;
-            margin-bottom: 28px;
         }
 
-        .badge .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--green);
+        .kicker {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 20px;
         }
 
         h1 {
-            font-size: clamp(38px, 7vw, 68px);
-            line-height: 1.05;
-            font-weight: 800;
-            letter-spacing: -1.5px;
-            margin-bottom: 22px;
+            font-size: clamp(34px, 4.4vw, 54px);
+            font-weight: 700;
+            line-height: 1.08;
+            letter-spacing: -0.036em;
+            color: var(--text);
+            margin-bottom: 20px;
         }
 
-        h1 .accent {
-            color: var(--dim);
+        h1 .muted-line {
+            color: var(--text-muted);
         }
 
         .lead {
-            font-size: clamp(16px, 2.2vw, 20px);
-            color: var(--muted);
-            max-width: 640px;
-            margin: 0 auto 40px;
+            font-size: 16.5px;
+            line-height: 1.62;
+            color: var(--text-secondary);
+            max-width: 470px;
+            margin-bottom: 34px;
         }
 
         .cta-row {
             display: flex;
-            gap: 14px;
-            justify-content: center;
+            align-items: center;
+            gap: 12px;
             flex-wrap: wrap;
         }
 
         .btn {
             display: inline-flex;
             align-items: center;
-            gap: 10px;
-            padding: 14px 28px;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 15px;
-            cursor: pointer;
-            transition: transform 0.12s ease, background 0.15s ease;
-            border: 1px solid transparent;
+            justify-content: center;
+            gap: 9px;
+            height: 44px;
+            padding: 0 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
         }
 
         .btn:active {
-            transform: scale(0.97);
+            transform: translateY(1px);
         }
 
         .btn-primary {
-            background: var(--text);
-            color: var(--bg);
+            background: var(--accent);
+            color: #09090B;
         }
 
         .btn-primary:hover {
-            background: #E4E4E7;
+            background: var(--accent-hover);
         }
 
-        .btn-ghost {
+        .btn-secondary {
             background: transparent;
             color: var(--text);
-            border-color: #2E2E32;
+            border: 1px solid var(--border-strong);
         }
 
-        .btn-ghost:hover {
-            background: var(--card);
+        .btn-secondary:hover {
+            background: var(--surface);
+            border-color: #43434D;
         }
 
-        .meta {
-            margin-top: 22px;
-            font-size: 13px;
-            color: var(--dim);
-        }
-
-        /* Preview card */
-        .preview {
-            padding: 24px 0 80px;
+        /* Interactive Stage */
+        .stage-wrap {
             display: flex;
-            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .stage {
+            position: relative;
+            min-height: 368px;
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            background-color: #0D0D10;
+            background-image:
+                radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.045), transparent 62%),
+                radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+            background-size: 100% 100%, 22px 22px;
+            display: grid;
+            place-items: center;
+            padding: 36px 28px;
+            overflow: hidden;
         }
 
         .quote-card {
             width: 100%;
-            max-width: 480px;
-            background: var(--card);
-            border: 1px solid var(--border);
+            max-width: 440px;
+            background: #18181B;
+            border: 1px solid #27272A;
             border-radius: 16px;
+            box-shadow:
+                0 28px 60px rgba(0, 0, 0, 0.65),
+                0 1px 0 rgba(255, 255, 255, 0.04) inset;
             overflow: hidden;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .quote-card.hidden {
+            opacity: 0;
+            transform: scale(0.97) translateY(4px);
+            pointer-events: none;
+            position: absolute;
         }
 
         .qc-header {
             display: flex;
             align-items: center;
             gap: 8px;
-            padding: 18px 28px;
-            border-bottom: 1px solid var(--border);
+            padding: 15px 22px;
+            border-bottom: 1px solid #242428;
         }
 
-        .qc-header .dot {
-            width: 8px;
-            height: 8px;
+        .qc-dot {
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
             background: var(--amber);
+            transition: background 0.2s ease;
+            flex-shrink: 0;
         }
 
-        .qc-header .label {
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 1.2px;
-            color: var(--muted);
+        .qc-dot.ai {
+            background: var(--green);
         }
 
-        .qc-header .time {
+        .qc-label {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.09em;
+            color: var(--text-secondary);
+        }
+
+        .qc-time {
             margin-left: auto;
-            font-size: 14px;
-            color: var(--dim);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
         }
 
         .qc-body {
-            padding: 28px;
+            padding: 24px 22px 20px;
+        }
+
+        .qc-view {
+            display: block;
+        }
+
+        .qc-view[hidden] {
+            display: none;
         }
 
         .qc-quote {
-            font-size: 26px;
+            font-size: 21px;
             font-weight: 700;
-            line-height: 1.32;
-            margin-bottom: 10px;
+            line-height: 1.3;
+            letter-spacing: -0.025em;
+            color: #FAFAFA;
+            min-height: 58px;
+            margin-bottom: 8px;
+            transition: opacity 0.14s ease;
+        }
+
+        .qc-quote.fading {
+            opacity: 0;
         }
 
         .qc-source {
-            font-size: 13px;
-            color: var(--dim);
+            font-size: 12.5px;
+            color: var(--text-muted);
             margin-bottom: 24px;
         }
 
@@ -267,162 +409,584 @@
             gap: 8px;
         }
 
-        .qc-icon {
-            width: 44px;
-            height: 44px;
+        .qc-icon-btn {
+            width: 40px;
+            height: 40px;
             border-radius: 10px;
-            border: 1px solid #2E2E32;
+            border: 1px solid #2D2D33;
+            background: transparent;
+            color: var(--text-secondary);
             display: grid;
             place-items: center;
-            color: var(--text);
-            font-size: 18px;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            flex-shrink: 0;
         }
 
-        .qc-action {
+        .qc-icon-btn:hover {
+            background: #232329;
+            color: var(--text);
+            border-color: #3B3B44;
+        }
+
+        .qc-icon-btn svg.spinning {
+            animation: spin 0.35s ease;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .qc-dismiss {
             margin-left: auto;
-            background: var(--text);
-            color: var(--bg);
-            border-radius: 22px;
-            padding: 0 24px;
-            height: 44px;
+            height: 40px;
+            padding: 0 18px;
+            border-radius: 999px;
+            background: #FAFAFA;
+            color: #09090B;
+            font-size: 13px;
+            font-weight: 600;
             display: inline-flex;
             align-items: center;
-            font-weight: 700;
-            font-size: 14px;
+            gap: 7px;
+            transition: background 0.15s ease, opacity 0.2s ease;
+            white-space: nowrap;
         }
 
-        /* Features */
-        section.features {
-            padding: 72px 0;
-            border-top: 1px solid var(--border);
+        .qc-dismiss:hover:not(:disabled) {
+            background: #E4E4E7;
         }
 
-        .section-title {
+        .qc-dismiss:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        .qc-kbd {
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            font-weight: 500;
+            color: #52525B;
+        }
+
+        /* Cooldown bar */
+        .qc-footer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 22px;
+            padding-bottom: 10px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .qc-footer.active {
+            opacity: 1;
+        }
+
+        .qc-track {
+            width: 88px;
+            height: 3px;
+            border-radius: 99px;
+            background: #27272A;
+            overflow: hidden;
+        }
+
+        .qc-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            background: #FAFAFA;
+        }
+
+        .qc-count {
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            color: var(--text-muted);
+            min-width: 18px;
+        }
+
+        /* Inline preview settings */
+        .qc-setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 11px 0;
+            border-bottom: 1px solid #242428;
+            font-size: 13px;
+        }
+
+        .qc-setting-row:first-child {
+            padding-top: 2px;
+        }
+
+        .qc-setting-title {
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .qc-setting-sub {
+            display: block;
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 1px;
+        }
+
+        .seg {
+            display: inline-flex;
+            background: #101013;
+            border: 1px solid #27272A;
+            border-radius: 8px;
+            padding: 2px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .seg button {
+            font-size: 11.5px;
+            font-weight: 500;
+            padding: 5px 10px;
+            border-radius: 6px;
+            color: var(--text-muted);
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .seg button.active {
+            background: #27272B;
+            color: var(--text);
+        }
+
+        .toggle {
+            width: 38px;
+            height: 22px;
+            border-radius: 99px;
+            background: #27272B;
+            border: 1px solid #35353C;
+            position: relative;
+            transition: background 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+
+        .toggle[aria-pressed="true"] {
+            background: var(--text);
+            border-color: var(--text);
+        }
+
+        .toggle[aria-pressed="true"]::after {
+            transform: translateX(16px);
+            background: #09090B;
+        }
+
+        .qc-settings-done {
+            margin-top: 16px;
+            width: 100%;
+            height: 38px;
+            border-radius: 10px;
+            background: #FAFAFA;
+            color: #09090B;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.15s ease;
+        }
+
+        .qc-settings-done:hover {
+            background: #E4E4E7;
+        }
+
+        /* Exited desktop state */
+        .exited-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
             text-align: center;
-            margin-bottom: 48px;
+            opacity: 0;
+            transform: scale(0.98);
+            pointer-events: none;
+            position: absolute;
+            transition: opacity 0.2s ease, transform 0.2s ease;
         }
 
-        .section-title h2 {
-            font-size: clamp(26px, 4vw, 38px);
-            font-weight: 800;
-            letter-spacing: -0.5px;
-        }
-
-        .section-title p {
-            color: var(--muted);
-            margin-top: 10px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 18px;
-        }
-
-        .feature {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 26px;
-            transition: border-color 0.15s ease, transform 0.15s ease;
-        }
-
-        .feature:hover {
-            border-color: #3F3F46;
-            transform: translateY(-2px);
-        }
-
-        .feature .ico {
-            font-size: 22px;
-            margin-bottom: 14px;
-        }
-
-        .feature h3 {
-            font-size: 17px;
-            margin-bottom: 8px;
-        }
-
-        .feature p {
-            font-size: 14px;
-            color: var(--muted);
-        }
-
-        /* Steps */
-        section.steps {
-            padding: 72px 0;
-            border-top: 1px solid var(--border);
-        }
-
-        .steps-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 18px;
-            counter-reset: step;
-        }
-
-        .step {
-            background: var(--card-2);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 26px;
+        .exited-state.visible {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
             position: relative;
         }
 
-        .step::before {
-            counter-increment: step;
-            content: counter(step);
+        .exited-status {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .exited-status .idle-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #3F3F46;
+        }
+
+        .wake-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            height: 38px;
+            padding: 0 16px;
+            border-radius: 9px;
+            background: var(--card);
+            border: 1px solid var(--border-strong);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .wake-btn:hover {
+            background: var(--card-elevated);
+            border-color: #464652;
+        }
+
+        .stage-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .stage-replay {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            transition: color 0.15s ease;
+        }
+
+        .stage-replay:hover {
+            color: var(--text);
+        }
+
+        /* Spec Strip */
+        .specs {
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .spec-item {
+            padding: 28px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .spec-item:not(:first-child) {
+            padding-left: 36px;
+            border-left: 1px solid var(--border);
+        }
+
+        .spec-val {
+            font-family: var(--font-mono);
+            font-size: 24px;
+            font-weight: 500;
+            letter-spacing: -0.03em;
+            color: var(--text);
+        }
+
+        .spec-desc {
+            font-size: 13.5px;
+            color: var(--text-muted);
+        }
+
+        /* Section headers */
+        .section {
+            padding: 96px 0;
+        }
+
+        .section-head {
+            max-width: 540px;
+            margin-bottom: 44px;
+        }
+
+        .section-head h2 {
+            font-size: clamp(26px, 3.2vw, 34px);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+            margin-bottom: 10px;
+        }
+
+        .section-head p {
+            font-size: 15.5px;
+            color: var(--text-secondary);
+        }
+
+        /* Hairline Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .feature-cell {
+            background: var(--surface);
+            padding: 30px 28px;
+            transition: background 0.15s ease;
+        }
+
+        .feature-cell:hover {
+            background: #141418;
+        }
+
+        .feature-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text-secondary);
             display: grid;
             place-items: center;
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: var(--text);
-            color: var(--bg);
-            font-weight: 800;
+            margin-bottom: 20px;
+        }
+
+        .feature-cell h3 {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+            margin-bottom: 7px;
+            color: var(--text);
+        }
+
+        .feature-cell p {
+            font-size: 13.5px;
+            line-height: 1.58;
+            color: var(--text-muted);
+        }
+
+        /* Install Section */
+        .install-section {
+            padding: 88px 0 96px;
+            border-top: 1px solid var(--border);
+        }
+
+        .steps-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+        }
+
+        .step-item {
+            padding-top: 22px;
+            border-top: 1px solid var(--border-strong);
+        }
+
+        .step-num {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
             margin-bottom: 14px;
         }
 
-        .step h3 {
+        .step-item h3 {
             font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+            margin-bottom: 8px;
+        }
+
+        .step-item p {
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .step-item code {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            color: var(--text);
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 1px 6px;
+            border-radius: 5px;
+        }
+
+        .note-box {
+            margin-top: 40px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 16px 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            max-width: 740px;
+        }
+
+        .note-box strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .note-box svg {
+            color: var(--text-muted);
+            flex-shrink: 0;
+            margin-top: 3px;
+        }
+
+        /* Closing CTA */
+        .closing {
+            border-top: 1px solid var(--border);
+            padding: 80px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 32px;
+            flex-wrap: wrap;
+        }
+
+        .closing h2 {
+            font-size: clamp(24px, 3vw, 32px);
+            font-weight: 700;
+            letter-spacing: -0.03em;
             margin-bottom: 6px;
         }
 
-        .step p {
-            font-size: 14px;
-            color: var(--muted);
-        }
-
-        .step code {
-            background: #111113;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            padding: 1px 6px;
-            font-size: 13px;
+        .closing p {
+            font-size: 15px;
+            color: var(--text-secondary);
         }
 
         /* Footer */
         footer {
             border-top: 1px solid var(--border);
-            padding: 40px 0;
+            padding: 28px 0;
         }
 
         .foot-inner {
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            justify-content: space-between;
             flex-wrap: wrap;
             gap: 16px;
-            font-size: 14px;
-            color: var(--dim);
+            font-size: 13px;
+            color: var(--text-muted);
         }
 
         .foot-links {
             display: flex;
-            gap: 20px;
+            gap: 22px;
+        }
+
+        .foot-links a {
+            transition: color 0.15s ease;
         }
 
         .foot-links a:hover {
             color: var(--text);
+        }
+
+        /* Responsive */
+        @media (max-width: 920px) {
+            .hero {
+                grid-template-columns: 1fr;
+                padding: 56px 0 64px;
+                gap: 44px;
+            }
+
+            .lead {
+                max-width: 560px;
+            }
+
+            .features-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .wrap {
+                padding: 0 20px;
+            }
+
+            .nav-links {
+                display: none;
+            }
+
+            .nav-right {
+                gap: 10px;
+            }
+
+            .nav-dl span {
+                display: none;
+            }
+
+            .nav-dl {
+                padding: 0 10px;
+            }
+
+            .specs {
+                grid-template-columns: 1fr;
+            }
+
+            .spec-item {
+                padding: 20px 0;
+            }
+
+            .spec-item:not(:first-child) {
+                padding-left: 0;
+                border-left: none;
+                border-top: 1px solid var(--border);
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .steps-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+
+            .section,
+            .install-section {
+                padding: 64px 0;
+            }
+
+            .stage {
+                padding: 24px 16px;
+                min-height: 320px;
+            }
+
+            .qc-quote {
+                font-size: 18.5px;
+            }
         }
     </style>
 </head>
@@ -430,130 +994,783 @@
 <body>
     <header class="nav">
         <div class="wrap nav-inner">
-            <div class="brand"><span class="dot"></span> FocusQuote</div>
-            <nav class="nav-links">
-                <a href="#features">Возможности</a>
-                <a href="#install">Установка</a>
-                <a href="https://github.com/DzhamshitovDanial/quote-app">GitHub</a>
-            </nav>
+            <a class="brand" href="#">
+                <span class="brand-mark" aria-hidden="true"><span></span></span>
+                FocusQuote
+            </a>
+            <div class="nav-right">
+                <nav class="nav-links" aria-label="Primary">
+                    <a href="#features" data-i18n="nav.features">Features</a>
+                    <a href="#install" data-i18n="nav.install">How to install</a>
+                    <a href="https://github.com/DzhamshitovDanial/quote-app">GitHub</a>
+                </nav>
+
+                <div class="lang-switch" role="group" aria-label="Language">
+                    <button type="button" data-lang="en" class="active" aria-pressed="true">EN</button>
+                    <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+                </div>
+
+                <a class="nav-dl" href="https://github.com/DzhamshitovDanial/quote-app/releases/latest"
+                    id="navDlLink">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span data-i18n="nav.download">Download</span>
+                </a>
+            </div>
         </div>
     </header>
 
     <main>
-        <section class="hero wrap">
-            <div class="badge"><span class="dot"></span> WINDOWS 11 · БЕСПЛАТНО · OPEN SOURCE</div>
-            <h1>Хватит скроллить.<br /><span class="accent">Начни делать.</span></h1>
-            <p class="lead">
-                FocusQuote показывает жёсткую отрезвляющую фразу при входе в систему,
-                разблокировке экрана и выходе из сна — и мгновенно закрывается, не
-                занимая память в фоне.
-            </p>
-            <div class="cta-row">
-                <a class="btn btn-primary" href="https://github.com/DzhamshitovDanial/quote-app/releases/latest">
-                    ⬇ Скачать для Windows
-                </a>
-                <a class="btn btn-ghost" href="https://github.com/DzhamshitovDanial/quote-app">
-                    ★ Смотреть на GitHub
-                </a>
-            </div>
-            <p class="meta">Без установки Python · Работает офлайн · MIT License</p>
-        </section>
-
-        <section class="preview wrap">
-            <div class="quote-card">
-                <div class="qc-header">
-                    <span class="dot"></span>
-                    <span class="label">FOCUS CHECK</span>
-                    <span class="time">09:41</span>
+        <section class="wrap hero">
+            <div>
+                <p class="kicker" data-i18n="hero.kicker">For Windows 11</p>
+                <h1 data-i18n-html="hero.title">One question before<br /><span class="muted-line">you lose an hour.</span></h1>
+                <p class="lead" data-i18n="hero.lead">
+                    Every time you open your laptop, FocusQuote pops up with one honest reminder to keep you off endless
+                    feeds — then disappears completely.
+                </p>
+                <div class="cta-row">
+                    <a class="btn btn-primary" href="https://github.com/DzhamshitovDanial/quote-app/releases/latest">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        <span data-i18n="hero.ctaPrimary">Download for Windows</span>
+                    </a>
+                    <a class="btn btn-secondary" href="https://github.com/DzhamshitovDanial/quote-app">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path
+                                d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.42.36.79 1.06.79 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                        </svg>
+                        <span data-i18n="hero.ctaSecondary">View on GitHub</span>
+                    </a>
                 </div>
-                <div class="qc-body">
-                    <div class="qc-quote">Ты сейчас создаёшь или потребляешь?</div>
-                    <div class="qc-source">Офлайн · фокус-проверка</div>
-                    <div class="qc-actions">
-                        <span class="qc-icon">↻</span>
-                        <span class="qc-icon">⚙</span>
-                        <span class="qc-action">За работу [Esc]</span>
+            </div>
+
+            <div class="stage-wrap">
+                <div class="stage" aria-label="Interactive app preview">
+                    <div class="quote-card" id="quoteCard">
+                        <div class="qc-header">
+                            <span class="qc-dot" id="qcDot"></span>
+                            <span class="qc-label" id="qcLabel">FOCUS CHECK</span>
+                            <span class="qc-time" id="qcTime">09:41</span>
+                        </div>
+
+                        <div class="qc-body">
+                            <div class="qc-view" id="quoteView">
+                                <div class="qc-quote" id="qcQuote">Are you creating or just scrolling?</div>
+                                <div class="qc-source" id="qcSource">Built-in reminder</div>
+                                <div class="qc-actions">
+                                    <button class="qc-icon-btn" id="refreshBtn" type="button" aria-label="Next reminder"
+                                        title="Next reminder">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                            <polyline points="21 3 21 9 15 9" />
+                                        </svg>
+                                    </button>
+                                    <button class="qc-icon-btn" id="settingsBtn" type="button"
+                                        aria-label="Preview settings" title="Settings">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="3" />
+                                            <path
+                                                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+                                        </svg>
+                                    </button>
+                                    <button class="qc-dismiss" id="dismissBtn" type="button">
+                                        <span data-i18n="card.dismiss">Get to work</span>
+                                        <span class="qc-kbd">ESC</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="qc-view" id="settingsView" hidden>
+                                <div class="qc-setting-row">
+                                    <div>
+                                        <span class="qc-setting-title" data-i18n="card.sourceTitle">Reminders</span>
+                                        <span class="qc-setting-sub" data-i18n="card.sourceSub">Built-in list or AI
+                                            lines</span>
+                                    </div>
+                                    <div class="seg" role="group" aria-label="Reminder source">
+                                        <button type="button" id="modeOffline" class="active"
+                                            data-i18n="card.offlineBtn">Offline</button>
+                                        <button type="button" id="modeAi" data-i18n="card.aiBtn">AI</button>
+                                    </div>
+                                </div>
+                                <div class="qc-setting-row">
+                                    <div>
+                                        <span class="qc-setting-title" data-i18n="card.pauseTitle">3-second pause</span>
+                                        <span class="qc-setting-sub" data-i18n="card.pauseSub">So you read before
+                                            closing</span>
+                                    </div>
+                                    <button type="button" class="toggle" id="cooldownToggle" aria-pressed="true"
+                                        aria-label="Toggle 3 second pause"></button>
+                                </div>
+                                <button type="button" class="qc-settings-done" id="settingsDone"
+                                    data-i18n="card.done">Done</button>
+                            </div>
+                        </div>
+
+                        <div class="qc-footer" id="qcFooter" aria-hidden="true">
+                            <div class="qc-track">
+                                <div class="qc-fill" id="qcFill"></div>
+                            </div>
+                            <span class="qc-count" id="qcCount">3s</span>
+                        </div>
+                    </div>
+
+                    <div class="exited-state" id="exitedState">
+                        <span class="exited-status">
+                            <span class="idle-dot"></span>
+                            <span data-i18n="card.exited">Closed · not running in the background</span>
+                        </span>
+                        <button class="wake-btn" id="wakeBtn" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="5 3 19 12 5 21 5 3" />
+                            </svg>
+                            <span data-i18n="card.wake">Show again</span>
+                        </button>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <section class="features wrap" id="features">
-            <div class="section-title">
-                <h2>Сделано, чтобы вернуть фокус</h2>
-                <p>Минимум ресурсов, максимум эффекта.</p>
-            </div>
-            <div class="grid">
-                <div class="feature">
-                    <div class="ico">⚡</div>
-                    <h3>Нулевое потребление в фоне</h3>
-                    <p>Не висит в трее. Запускается по событиям Планировщика и закрывается сразу после нажатия «За
-                        работу».</p>
-                </div>
-                <div class="feature">
-                    <div class="ico">🌙</div>
-                    <h3>Сон и Modern Standby</h3>
-                    <p>Срабатывает при входе, разблокировке, выходе из S0 и S3 — включая работу от батареи.</p>
-                </div>
-                <div class="feature">
-                    <div class="ico">📴</div>
-                    <h3>Офлайн из коробки</h3>
-                    <p>100 уникальных фраз без повторов. Интернет не нужен. Опционально — свой ключ DeepSeek API.</p>
-                </div>
-                <div class="feature">
-                    <div class="ico">🎛️</div>
-                    <h3>Настройки в один клик</h3>
-                    <p>Автозапуск, API-ключ, таймер-защита, задержка после сна, стикер и живой предпросмотр.</p>
-                </div>
-                <div class="feature">
-                    <div class="ico">🖥️</div>
-                    <h3>Мультимонитор</h3>
-                    <p>Карточка появляется по центру активного монитора. Перетаскивается мышью.</p>
-                </div>
-                <div class="feature">
-                    <div class="ico">🛡️</div>
-                    <h3>Таймер-защита</h3>
-                    <p>Не даёт закрыть окно рефлекторно — заставляет секунду подумать.</p>
+                <div class="stage-bar">
+                    <span data-i18n="stage.hint">Click around to try it</span>
+                    <button class="stage-replay" id="replayBtn" type="button">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="1 4 1 10 7 10" />
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                        </svg>
+                        <span data-i18n="stage.replay">Test wake-up</span>
+                    </button>
                 </div>
             </div>
         </section>
 
-        <section class="steps wrap" id="install">
-            <div class="section-title">
-                <h2>Установка за минуту</h2>
-                <p>Скачайте, распакуйте, запустите.</p>
+        <section class="wrap">
+            <div class="specs">
+                <div class="spec-item">
+                    <span class="spec-val">0%</span>
+                    <span class="spec-desc" data-i18n="specs.load">Background load after closing</span>
+                </div>
+                <div class="spec-item">
+                    <span class="spec-val">100</span>
+                    <span class="spec-desc" data-i18n="specs.quotes">Ready-to-use reminders</span>
+                </div>
+                <div class="spec-item">
+                    <span class="spec-val" data-i18n="specs.pauseVal">3 sec</span>
+                    <span class="spec-desc" data-i18n="specs.pause">Pause before you can close it</span>
+                </div>
             </div>
-            <div class="steps-list">
-                <div class="step">
-                    <h3>Скачайте</h3>
-                    <p>Возьмите <code>FocusQuote-vX.Y.Z-windows.zip</code> со страницы Releases.</p>
+        </section>
+
+        <section class="wrap section" id="features">
+            <div class="section-head">
+                <h2 data-i18n="features.title">Simple enough to actually work</h2>
+                <p data-i18n="features.sub">No accounts, no subscriptions, no cheesy quotes. Just one quiet check-in when
+                    you need it most.</p>
+            </div>
+
+            <div class="features-grid">
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                            <line x1="12" y1="2" x2="12" y2="12" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f1Title">Won't slow down your laptop</h3>
+                    <p data-i18n="features.f1Desc">Once you close the card, the app shuts down completely. Nothing stays
+                        running or drains your battery.</p>
+                </article>
+
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f2Title">Shows up at the right moment</h3>
+                    <p data-i18n="features.f2Desc">Pops up when you turn on your PC, unlock the screen, or open your
+                        laptop lid — even on battery.</p>
+                </article>
+
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                            <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
+                            <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
+                            <path d="M10.71 5.05A16 16 0 0 1 22.58 9" />
+                            <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
+                            <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+                            <line x1="12" y1="20" x2="12.01" y2="20" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f3Title">Works without internet</h3>
+                    <p data-i18n="features.f3Desc">Includes 100 built-in reminders that never repeat twice in a row. Want
+                        fresh ones? Optionally connect DeepSeek AI in settings.</p>
+                </article>
+
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f4Title">Can't dismiss on autopilot</h3>
+                    <p data-i18n="features.f4Desc">A short 3-second pause holds the close button so you actually read the
+                        question instead of closing it out of habit.</p>
+                </article>
+
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="21" x2="4" y2="14" />
+                            <line x1="4" y1="10" x2="4" y2="3" />
+                            <line x1="12" y1="21" x2="12" y2="12" />
+                            <line x1="12" y1="8" x2="12" y2="3" />
+                            <line x1="20" y1="21" x2="20" y2="16" />
+                            <line x1="20" y1="12" x2="20" y2="3" />
+                            <line x1="1" y1="14" x2="7" y2="14" />
+                            <line x1="9" y1="8" x2="15" y2="8" />
+                            <line x1="17" y1="16" x2="23" y2="16" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f5Title">Easy settings window</h3>
+                    <p data-i18n="features.f5Desc">Turn autostart on with one switch, add your own sticker or picture,
+                        adjust the timer, and test the card anytime.</p>
+                </article>
+
+                <article class="feature-cell">
+                    <div class="feature-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                            <line x1="8" y1="21" x2="16" y2="21" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
+                        </svg>
+                    </div>
+                    <h3 data-i18n="features.f6Title">Great with two screens</h3>
+                    <p data-i18n="features.f6Desc">Always opens in the center of the screen where your mouse is, and you
+                        can drag it anywhere you like.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="wrap install-section" id="install">
+            <div class="section-head">
+                <h2 data-i18n="install.title">Ready in under a minute</h2>
+                <p data-i18n="install.sub">Download, unzip, and flip one switch.</p>
+            </div>
+
+            <div class="steps-grid">
+                <div class="step-item">
+                    <div class="step-num">01</div>
+                    <h3 data-i18n="install.s1Title">Download the file</h3>
+                    <p data-i18n-html="install.s1Desc">Click Download and save <code>FocusQuote-windows.zip</code> to
+                        your PC.</p>
                 </div>
-                <div class="step">
-                    <h3>Распакуйте</h3>
-                    <p>Извлеките архив в любую папку, например <code>Documents\FocusQuote</code>.</p>
+                <div class="step-item">
+                    <div class="step-num">02</div>
+                    <h3 data-i18n="install.s2Title">Unzip to a folder</h3>
+                    <p data-i18n-html="install.s2Desc">Extract the folder somewhere you won't accidentally delete it,
+                        like <code>Documents\FocusQuote</code>.</p>
                 </div>
-                <div class="step">
-                    <h3>Запустите</h3>
-                    <p>Откройте <code>FocusQuote.exe</code>, нажмите <code>⚙</code> и включите тумблер «Автозапуск».</p>
+                <div class="step-item">
+                    <div class="step-num">03</div>
+                    <h3 data-i18n="install.s3Title">Turn it on once</h3>
+                    <p data-i18n-html="install.s3Desc">Open <code>FocusQuote.exe</code> and turn on
+                        <strong>Autostart</strong>. You're done.</p>
                 </div>
-                <div class="step">
-                    <h3>Готово</h3>
-                    <p>Карточка будет появляться при входе, разблокировке и после сна.</p>
-                </div>
+            </div>
+
+            <div class="note-box">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                <span data-i18n-html="install.note">Windows may show a blue warning the first time you open it. That's
+                    normal for free independent apps without a paid Microsoft certificate. Click <strong>More
+                        info</strong>, then <strong>Run anyway</strong> — the full code is public on GitHub so anyone
+                    can verify it.</span>
+            </div>
+        </section>
+
+        <section class="wrap closing">
+            <div>
+                <h2 data-i18n="closing.title">Open your laptop with a plan.</h2>
+                <p data-i18n="closing.sub">Free for Windows 11.</p>
+            </div>
+            <div class="cta-row">
+                <a class="btn btn-primary" href="https://github.com/DzhamshitovDanial/quote-app/releases/latest">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span data-i18n="closing.ctaPrimary">Download FocusQuote</span>
+                </a>
+                <a class="btn btn-secondary" href="https://github.com/DzhamshitovDanial/quote-app/releases"
+                    data-i18n="closing.ctaSecondary">
+                    All versions
+                </a>
             </div>
         </section>
     </main>
 
     <footer>
         <div class="wrap foot-inner">
-            <span>© 2026 FocusQuote Contributors · MIT License</span>
+            <span>© 2026 FocusQuote</span>
             <div class="foot-links">
                 <a href="https://github.com/DzhamshitovDanial/quote-app">GitHub</a>
-                <a href="https://github.com/DzhamshitovDanial/quote-app/releases">Releases</a>
-                <a href="https://github.com/DzhamshitovDanial/quote-app/issues">Issues</a>
+                <a href="https://github.com/DzhamshitovDanial/quote-app/releases" data-i18n="footer.releases">Versions</a>
+                <a href="https://github.com/DzhamshitovDanial/quote-app/issues" data-i18n="footer.issues">Report a
+                    problem</a>
             </div>
         </div>
     </footer>
+
+    <script>
+        const translations = {
+            en: {
+                pageTitle: 'FocusQuote — One honest reminder before you start scrolling',
+                pageDesc: 'A small Windows 11 app that shows one short reminder every time you open your laptop, then closes completely.',
+                'nav.features': 'Features',
+                'nav.install': 'How to install',
+                'nav.download': 'Download',
+                'hero.kicker': 'For Windows 11',
+                'hero.title': 'One question before<br /><span class="muted-line">you lose an hour.</span>',
+                'hero.lead': 'Every time you open your laptop, FocusQuote pops up with one honest reminder to keep you off endless feeds — then disappears completely.',
+                'hero.ctaPrimary': 'Download for Windows',
+                'hero.ctaSecondary': 'View on GitHub',
+                'card.labelOffline': 'FOCUS CHECK',
+                'card.labelAi': 'AI FOCUS',
+                'card.sourceOffline': 'Built-in reminder',
+                'card.sourceAi': 'AI reminder · DeepSeek',
+                'card.refreshTitle': 'Next reminder',
+                'card.settingsTitle': 'Settings',
+                'card.dismiss': 'Get to work',
+                'card.sourceTitle': 'Reminders',
+                'card.sourceSub': 'Built-in list or AI lines',
+                'card.offlineBtn': 'Offline',
+                'card.aiBtn': 'AI',
+                'card.pauseTitle': '3-second pause',
+                'card.pauseSub': 'So you read before closing',
+                'card.done': 'Done',
+                'card.exited': 'Closed · not running in the background',
+                'card.wake': 'Show again',
+                'card.secUnit': 's',
+                'stage.hint': 'Click around to try it',
+                'stage.replay': 'Test wake-up',
+                'specs.load': 'Background load after closing',
+                'specs.quotes': 'Ready-to-use reminders',
+                'specs.pauseVal': '3 sec',
+                'specs.pause': 'Pause before you can close it',
+                'features.title': 'Simple enough to actually work',
+                'features.sub': 'No accounts, no subscriptions, no cheesy quotes. Just one quiet check-in when you need it most.',
+                'features.f1Title': "Won't slow down your laptop",
+                'features.f1Desc': 'Once you close the card, the app shuts down completely. Nothing stays running or drains your battery.',
+                'features.f2Title': 'Shows up at the right moment',
+                'features.f2Desc': 'Pops up when you turn on your PC, unlock the screen, or open your laptop lid — even on battery.',
+                'features.f3Title': 'Works without internet',
+                'features.f3Desc': 'Includes 100 built-in reminders that never repeat twice in a row. Want fresh ones? Optionally connect DeepSeek AI in settings.',
+                'features.f4Title': "Can't dismiss on autopilot",
+                'features.f4Desc': 'A short 3-second pause holds the close button so you actually read the question instead of closing it out of habit.',
+                'features.f5Title': 'Easy settings window',
+                'features.f5Desc': 'Turn autostart on with one switch, add your own sticker or picture, adjust the timer, and test the card anytime.',
+                'features.f6Title': 'Great with two screens',
+                'features.f6Desc': 'Always opens in the center of the screen where your mouse is, and you can drag it anywhere you like.',
+                'install.title': 'Ready in under a minute',
+                'install.sub': 'Download, unzip, and flip one switch.',
+                'install.s1Title': 'Download the file',
+                'install.s1Desc': 'Click Download and save <code>FocusQuote-windows.zip</code> to your PC.',
+                'install.s2Title': 'Unzip to a folder',
+                'install.s2Desc': "Extract the folder somewhere you won't accidentally delete it, like <code>Documents\\FocusQuote</code>.",
+                'install.s3Title': 'Turn it on once',
+                'install.s3Desc': 'Open <code>FocusQuote.exe</code> and turn on <strong>Autostart</strong>. You\'re done.',
+                'install.note': "Windows may show a blue warning the first time you open it. That's normal for free independent apps without a paid Microsoft certificate. Click <strong>More info</strong>, then <strong>Run anyway</strong> — the full code is public on GitHub so anyone can verify it.",
+                'closing.title': 'Open your laptop with a plan.',
+                'closing.sub': 'Free for Windows 11.',
+                'closing.ctaPrimary': 'Download FocusQuote',
+                'closing.ctaSecondary': 'All versions',
+                'footer.releases': 'Versions',
+                'footer.issues': 'Report a problem'
+            },
+            ru: {
+                pageTitle: 'FocusQuote — напоминание перед тем, как начать скроллить',
+                pageDesc: 'Лёгкая программа для Windows 11: каждый раз при открытии ноутбука показывает короткую фразу против прокрастинации и сразу закрывается.',
+                'nav.features': 'Возможности',
+                'nav.install': 'Установка',
+                'nav.download': 'Скачать',
+                'hero.kicker': 'Для Windows 11',
+                'hero.title': 'Один вопрос перед тем,<br /><span class="muted-line">как залипнуть на час.</span>',
+                'hero.lead': 'Каждый раз, когда ты открываешь ноутбук, FocusQuote показывает короткое честное напоминание, чтобы не уйти в ТикТок и ленты — и сразу закрывается.',
+                'hero.ctaPrimary': 'Скачать для Windows',
+                'hero.ctaSecondary': 'Открыть на GitHub',
+                'card.labelOffline': 'FOCUS CHECK',
+                'card.labelAi': 'AI FOCUS',
+                'card.sourceOffline': 'Встроенная фраза',
+                'card.sourceAi': 'Фраза от ИИ · DeepSeek',
+                'card.refreshTitle': 'Другая фраза',
+                'card.settingsTitle': 'Настройки',
+                'card.dismiss': 'За работу',
+                'card.sourceTitle': 'Откуда фразы',
+                'card.sourceSub': 'Встроенный список или ИИ',
+                'card.offlineBtn': 'Офлайн',
+                'card.aiBtn': 'ИИ',
+                'card.pauseTitle': 'Пауза 3 секунды',
+                'card.pauseSub': 'Чтобы успеть прочитать',
+                'card.done': 'Готово',
+                'card.exited': 'Закрыто · не нагружает ноутбук',
+                'card.wake': 'Показать снова',
+                'card.secUnit': 'с',
+                'stage.hint': 'Можно покликать прямо здесь',
+                'stage.replay': 'Проверить появление',
+                'specs.load': 'Нагрузки после закрытия',
+                'specs.quotes': 'Готовых фраз внутри',
+                'specs.pauseVal': '3 сек',
+                'specs.pause': 'Пауза перед закрытием',
+                'features.title': 'Простое окно, которое реально работает',
+                'features.sub': 'Без регистрации, подписок и банальных цитат. Просто короткая проверка фокуса в нужную секунду.',
+                'features.f1Title': 'Не тормозит ноутбук',
+                'features.f1Desc': 'Как только ты закрываешь карточку, программа полностью выключается. Она не висит в фоне и не сажает батарею.',
+                'features.f2Title': 'Появляется в нужный момент',
+                'features.f2Desc': 'Срабатывает при включении, разблокировке экрана и когда просто открываешь крышку ноутбука — даже без зарядки.',
+                'features.f3Title': 'Работает без интернета',
+                'features.f3Desc': 'Внутри уже 100 коротких фраз, которые не повторяются подряд. Если захочется новых — в настройках можно подключить ИИ DeepSeek.',
+                'features.f4Title': 'Нельзя закрыть на автомате',
+                'features.f4Desc': 'Короткая пауза в 3 секунды не даёт рефлекторно нажать Esc, пока ты реально не прочитаешь вопрос.',
+                'features.f5Title': 'Понятные настройки',
+                'features.f5Desc': 'Включается одним переключателем. Можно поставить свою картинку-стикер, поменять таймер и сразу проверить окно.',
+                'features.f6Title': 'Удобно с двумя экранами',
+                'features.f6Desc': 'Всегда открывается по центру того экрана, где сейчас мышка. Карточку можно свободно перетаскивать.',
+                'install.title': 'Установка за минуту',
+                'install.sub': 'Скачай, распакуй и включи один переключатель.',
+                'install.s1Title': 'Скачай файл',
+                'install.s1Desc': 'Нажми «Скачать» и сохрани архив <code>FocusQuote-windows.zip</code> на компьютер.',
+                'install.s2Title': 'Распакуй в папку',
+                'install.s2Desc': 'Извлеки файлы туда, откуда случайно не удалишь — например, в <code>Documents\\FocusQuote</code>.',
+                'install.s3Title': 'Включи один раз',
+                'install.s3Desc': 'Открой <code>FocusQuote.exe</code> и переведи переключатель <strong>Автозапуск</strong>. Готово.',
+                'install.note': 'При первом запуске Windows может показать синее предупреждение — это нормально для бесплатных программ без платного сертификата Microsoft. Нажми <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Весь код открыт на GitHub, его можно свободно проверить.',
+                'closing.title': 'Открывай ноутбук с целью.',
+                'closing.sub': 'Бесплатно для Windows 11.',
+                'closing.ctaPrimary': 'Скачать FocusQuote',
+                'closing.ctaSecondary': 'Все версии',
+                'footer.releases': 'Версии',
+                'footer.issues': 'Сообщить о проблеме'
+            }
+        };
+
+        const quotes = {
+            offline: {
+                en: [
+                    'Are you creating or just scrolling?',
+                    'What task are you putting off right now?',
+                    'What will you remember from this scroll tomorrow?',
+                    'Close it. Do the work. Watch later.',
+                    'Cheap fun now, regret tonight.',
+                    'Bored? Good. That means you are working.',
+                    'You will not stop in five minutes. Stop now.',
+                    'No one is coming to do this for you.',
+                    'Is this a step forward or a lost hour?',
+                    'Why did you just open your laptop?'
+                ],
+                ru: [
+                    'Ты сейчас создаёшь или потребляешь?',
+                    'Какое дело ты сейчас откладываешь?',
+                    'Что из этого скролла ты вспомнишь завтра?',
+                    'Закрой. Сделай. Потом смотри.',
+                    'Дёшевый дофамин = дорогое сожаление.',
+                    'Скучно? Значит, работаешь.',
+                    'Через 5 минут ты не остановишься. Закрой сейчас.',
+                    'Никто не придёт и не сделает за тебя.',
+                    'Это шаг вперёд или просто минус час жизни?',
+                    'Зачем ты сейчас открыл ноутбук?'
+                ]
+            },
+            ai: {
+                en: [
+                    'One harmless video can eat an entire hour.',
+                    'Start the hardest task for just ten minutes.',
+                    'Do you really want to watch this, or just avoid starting?',
+                    'Finish one real thing before opening a feed.',
+                    'Your goals do not move while you scroll.',
+                    'Choose progress over noise right now.'
+                ],
+                ru: [
+                    'Одно короткое видео легко съест целый час.',
+                    'Начни самое сложное дело хотя бы на десять минут.',
+                    'Тебе реально хочется это смотреть или просто лень начать?',
+                    'Сделай одно полезное дело, прежде чем открывать ленту.',
+                    'Твои цели стоят на месте, пока ты листаешь.',
+                    'Выбери дело вместо шума прямо сейчас.'
+                ]
+            }
+        };
+
+        const card = document.getElementById('quoteCard');
+        const exitedState = document.getElementById('exitedState');
+        const qcDot = document.getElementById('qcDot');
+        const qcLabel = document.getElementById('qcLabel');
+        const qcTime = document.getElementById('qcTime');
+        const qcQuote = document.getElementById('qcQuote');
+        const qcSource = document.getElementById('qcSource');
+        const qcFooter = document.getElementById('qcFooter');
+        const qcFill = document.getElementById('qcFill');
+        const qcCount = document.getElementById('qcCount');
+        const dismissBtn = document.getElementById('dismissBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsDone = document.getElementById('settingsDone');
+        const quoteView = document.getElementById('quoteView');
+        const settingsView = document.getElementById('settingsView');
+        const modeOffline = document.getElementById('modeOffline');
+        const modeAi = document.getElementById('modeAi');
+        const cooldownToggle = document.getElementById('cooldownToggle');
+        const wakeBtn = document.getElementById('wakeBtn');
+        const replayBtn = document.getElementById('replayBtn');
+        const langButtons = document.querySelectorAll('.lang-switch button');
+        const navDlLink = document.getElementById('navDlLink');
+        const metaDesc = document.querySelector('meta[name="description"]');
+
+        function loadSavedLang() {
+            try {
+                const saved = localStorage.getItem('fq_lang');
+                if (saved === 'en' || saved === 'ru') return saved;
+            } catch (_) { }
+            return 'en';
+        }
+
+        function saveLang(lang) {
+            try {
+                localStorage.setItem('fq_lang', lang);
+            } catch (_) { }
+        }
+
+        let currentLang = loadSavedLang();
+        let isAiMode = false;
+        let cooldownEnabled = true;
+        let quoteIndex = 0;
+        let lastRemaining = 3;
+        let cooldownRaf = null;
+        let isDismissed = false;
+
+        function t(key) {
+            return translations[currentLang][key] || key;
+        }
+
+        function getCurrentList() {
+            return (isAiMode ? quotes.ai : quotes.offline)[currentLang];
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            qcTime.textContent = `${hh}:${mm}`;
+        }
+
+        function renderMode() {
+            qcDot.classList.toggle('ai', isAiMode);
+            qcLabel.textContent = isAiMode ? t('card.labelAi') : t('card.labelOffline');
+            qcSource.textContent = isAiMode ? t('card.sourceAi') : t('card.sourceOffline');
+            modeOffline.classList.toggle('active', !isAiMode);
+            modeAi.classList.toggle('active', isAiMode);
+        }
+
+        function applyLanguage(lang) {
+            currentLang = lang;
+            saveLang(lang);
+            document.documentElement.lang = lang;
+            document.title = t('pageTitle');
+            if (metaDesc) metaDesc.setAttribute('content', t('pageDesc'));
+
+            document.querySelectorAll('[data-i18n]').forEach((el) => {
+                el.textContent = t(el.dataset.i18n);
+            });
+
+            document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+                el.innerHTML = t(el.dataset.i18nHtml);
+            });
+
+            refreshBtn.title = t('card.refreshTitle');
+            refreshBtn.setAttribute('aria-label', t('card.refreshTitle'));
+            settingsBtn.title = t('card.settingsTitle');
+            settingsBtn.setAttribute('aria-label', t('card.settingsTitle'));
+            navDlLink.setAttribute('aria-label', t('nav.download'));
+
+            langButtons.forEach((btn) => {
+                const active = btn.dataset.lang === lang;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', String(active));
+            });
+
+            renderMode();
+            const list = getCurrentList();
+            quoteIndex = quoteIndex % list.length;
+            qcQuote.textContent = list[quoteIndex];
+            qcCount.textContent = `${lastRemaining}${t('card.secUnit')}`;
+        }
+
+        function pickNextIndex() {
+            const list = getCurrentList();
+            let idx = Math.floor(Math.random() * list.length);
+            if (list.length > 1 && idx === quoteIndex) {
+                idx = (idx + 1) % list.length;
+            }
+            quoteIndex = idx;
+            return list[idx];
+        }
+
+        function setQuoteAnimated(text) {
+            qcQuote.classList.add('fading');
+            setTimeout(() => {
+                qcQuote.textContent = text;
+                qcQuote.classList.remove('fading');
+            }, 130);
+        }
+
+        function stopCooldown() {
+            if (cooldownRaf) cancelAnimationFrame(cooldownRaf);
+            cooldownRaf = null;
+            dismissBtn.disabled = false;
+            qcFooter.classList.remove('active');
+            qcFill.style.width = '0%';
+        }
+
+        function runCooldown() {
+            stopCooldown();
+            if (!cooldownEnabled) return;
+
+            const duration = 3000;
+            const start = performance.now();
+            dismissBtn.disabled = true;
+            qcFooter.classList.add('active');
+
+            function step(now) {
+                const elapsed = now - start;
+                const progress = Math.min(elapsed / duration, 1);
+                qcFill.style.width = `${progress * 100}%`;
+                lastRemaining = Math.max(1, Math.ceil((duration - elapsed) / 1000));
+                qcCount.textContent = `${lastRemaining}${t('card.secUnit')}`;
+
+                if (progress < 1) {
+                    cooldownRaf = requestAnimationFrame(step);
+                } else {
+                    dismissBtn.disabled = false;
+                    qcFooter.classList.remove('active');
+                    cooldownRaf = null;
+                }
+            }
+
+            cooldownRaf = requestAnimationFrame(step);
+        }
+
+        function wakeCard() {
+            isDismissed = false;
+            quoteView.hidden = false;
+            settingsView.hidden = true;
+            exitedState.classList.remove('visible');
+            card.classList.remove('hidden');
+            updateClock();
+            qcQuote.textContent = pickNextIndex();
+            runCooldown();
+        }
+
+        function dismissCard() {
+            if (dismissBtn.disabled || isDismissed) return;
+            stopCooldown();
+            isDismissed = true;
+            card.classList.add('hidden');
+            exitedState.classList.add('visible');
+        }
+
+        langButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const nextLang = btn.dataset.lang;
+                if (nextLang !== currentLang) applyLanguage(nextLang);
+            });
+        });
+
+        refreshBtn.addEventListener('click', () => {
+            const svg = refreshBtn.querySelector('svg');
+            svg.classList.remove('spinning');
+            void svg.offsetWidth;
+            svg.classList.add('spinning');
+            setQuoteAnimated(pickNextIndex());
+        });
+
+        settingsBtn.addEventListener('click', () => {
+            quoteView.hidden = true;
+            settingsView.hidden = false;
+            qcFooter.classList.remove('active');
+        });
+
+        settingsDone.addEventListener('click', () => {
+            settingsView.hidden = true;
+            quoteView.hidden = false;
+            if (dismissBtn.disabled) qcFooter.classList.add('active');
+        });
+
+        modeOffline.addEventListener('click', () => {
+            if (!isAiMode) return;
+            isAiMode = false;
+            quoteIndex = 0;
+            renderMode();
+            qcQuote.textContent = getCurrentList()[quoteIndex];
+        });
+
+        modeAi.addEventListener('click', () => {
+            if (isAiMode) return;
+            isAiMode = true;
+            quoteIndex = 0;
+            renderMode();
+            qcQuote.textContent = getCurrentList()[quoteIndex];
+        });
+
+        cooldownToggle.addEventListener('click', () => {
+            cooldownEnabled = !cooldownEnabled;
+            cooldownToggle.setAttribute('aria-pressed', String(cooldownEnabled));
+            if (!cooldownEnabled) stopCooldown();
+        });
+
+        dismissBtn.addEventListener('click', dismissCard);
+        wakeBtn.addEventListener('click', wakeCard);
+        replayBtn.addEventListener('click', wakeCard);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !isDismissed && !settingsView.hidden) {
+                settingsDone.click();
+            } else if (e.key === 'Escape' && !isDismissed) {
+                dismissCard();
+            }
+        });
+
+        updateClock();
+        setInterval(updateClock, 15000);
+        applyLanguage(currentLang);
+    </script>
 </body>
 
 </html>
