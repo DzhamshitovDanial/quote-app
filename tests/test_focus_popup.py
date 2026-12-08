@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -112,6 +113,13 @@ def test_i18n_translations_key_parity():
     for lang in i18n.SUPPORTED_LANGUAGES:
         assert set(i18n.TRANSLATIONS[lang].keys()) == base_keys
         assert all(isinstance(v, str) and v.strip() for v in i18n.TRANSLATIONS[lang].values())
+
+
+def test_i18n_translations_have_no_ai_words():
+    ai_word_re = re.compile(r"(?i)\b(ai|ии|жи)\b")
+    for lang, table in i18n.TRANSLATIONS.items():
+        for key, value in table.items():
+            assert not ai_word_re.search(value), f"Unexpected AI term in {lang}.{key}: {value!r}"
 
 
 # --------------------------------------------------------------------------- #
@@ -352,8 +360,8 @@ def test_focus_window_shared_ai_source_and_instant_refresh_with_safe_sync_stop(q
     qtbot.addWidget(win)
     win.show()
 
-    assert win.status_label.text() == "AI FOCUS"
-    assert win.source_label.text() == "ИИ · обновлено 07.12"
+    assert win.status_label.text() == "FOCUS"
+    assert win.source_label.text() == "Обновлено 07.12"
 
     # Instant refresh without API key must draw next unseen quote from SQLite
     win._on_refresh_clicked()

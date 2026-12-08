@@ -48,7 +48,6 @@ from PyQt6.QtWidgets import (
     QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -56,7 +55,6 @@ from PyQt6.QtWidgets import (
 )
 
 from focus_popup import (
-    AI_PROVIDERS,
     ASSETS_DIR,
     BASE_DIR,
     DB_FILE,
@@ -608,10 +606,11 @@ class SettingsWindow(QWidget):
         super().__init__()
         self._lang = DEFAULT_LANGUAGE
         self._ai_provider = DEFAULT_AI_PROVIDER
+        self._api_key = ""
+        self._proxy_url = ""
         self._autostart_enabled = False
         self._autostart_error = ""
         self._autostart_applying = False
-        self._advanced_expanded = False
         self._drag_offset: QPoint | None = None
         self._task_worker: TaskToggleWorker | None = None
         self._sync_worker: ManualSyncWorker | None = None
@@ -619,7 +618,6 @@ class SettingsWindow(QWidget):
         self._preview_window = None
         self._fade_in_anim: QPropertyAnimation | None = None
         self.lang_buttons: dict[str, QPushButton] = {}
-        self.provider_buttons: dict[str, QPushButton] = {}
 
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
@@ -824,7 +822,7 @@ class SettingsWindow(QWidget):
         body_layout.addWidget(autostart_card)
         body_layout.addSpacing(10)
 
-        # Free AI quotes card (AI_MODE + live SQLite stats + Update now button)
+        # Quote library card (live SQLite stats + Update button)
         ai_card = QFrame(body)
         ai_card.setObjectName("aiModeBox")
         ai_card.setStyleSheet(
@@ -834,13 +832,13 @@ class SettingsWindow(QWidget):
             "  border-radius: 12px;"
             "}"
         )
-        ai_card_layout = QVBoxLayout(ai_card)
+        ai_card_layout = QHBoxLayout(ai_card)
         ai_card_layout.setContentsMargins(16, 11, 16, 11)
-        ai_card_layout.setSpacing(8)
+        ai_card_layout.setSpacing(12)
 
-        ai_top_row = QHBoxLayout()
-        ai_top_row.setContentsMargins(0, 0, 0, 0)
-        ai_top_row.setSpacing(12)
+        quotes_text_col = QVBoxLayout()
+        quotes_text_col.setContentsMargins(0, 0, 0, 0)
+        quotes_text_col.setSpacing(3)
 
         self.ai_mode_title_label = QLabel(tr(self._lang, "ai_mode_title"), ai_card)
         self.ai_mode_title_label.setStyleSheet(
@@ -851,16 +849,7 @@ class SettingsWindow(QWidget):
             "background: transparent;"
             "border: none;"
         )
-        ai_top_row.addWidget(self.ai_mode_title_label, 1, Qt.AlignmentFlag.AlignVCenter)
-
-        self.ai_mode_toggle = ToggleSwitch(ai_card)
-        self.ai_mode_toggle.toggled.connect(self._on_ai_mode_toggled)
-        ai_top_row.addWidget(self.ai_mode_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
-        ai_card_layout.addLayout(ai_top_row)
-
-        ai_bottom_row = QHBoxLayout()
-        ai_bottom_row.setContentsMargins(0, 0, 0, 0)
-        ai_bottom_row.setSpacing(10)
+        quotes_text_col.addWidget(self.ai_mode_title_label)
 
         self.ai_stats_label = QLabel(ai_card)
         self.ai_stats_label.setWordWrap(True)
@@ -871,18 +860,18 @@ class SettingsWindow(QWidget):
             "background: transparent;"
             "border: none;"
         )
-        ai_bottom_row.addWidget(self.ai_stats_label, 1, Qt.AlignmentFlag.AlignVCenter)
+        quotes_text_col.addWidget(self.ai_stats_label)
+        ai_card_layout.addLayout(quotes_text_col, 1)
 
         self.sync_now_btn = QPushButton(tr(self._lang, "refresh_now_btn"), ai_card)
-        self.sync_now_btn.setFixedHeight(30)
+        self.sync_now_btn.setFixedHeight(32)
         self.sync_now_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.sync_now_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.sync_now_btn.setStyleSheet(
             self._secondary_btn_style(padding="0 12px", radius=8, color="#FAFAFA", weight=600)
         )
         self.sync_now_btn.clicked.connect(self._on_sync_now_clicked)
-        ai_bottom_row.addWidget(self.sync_now_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        ai_card_layout.addLayout(ai_bottom_row)
+        ai_card_layout.addWidget(self.sync_now_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         body_layout.addWidget(ai_card)
         body_layout.addSpacing(10)
@@ -1018,117 +1007,6 @@ class SettingsWindow(QWidget):
         sticker_row.addWidget(self.remove_sticker_btn)
 
         body_layout.addLayout(sticker_row)
-        body_layout.addSpacing(12)
-
-        # Collapsible "Advanced" section (collapsed by default)
-        self.advanced_toggle_btn = QPushButton(body)
-        self.advanced_toggle_btn.setCheckable(True)
-        self.advanced_toggle_btn.setChecked(False)
-        self.advanced_toggle_btn.setFixedHeight(32)
-        self.advanced_toggle_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.advanced_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.advanced_toggle_btn.setStyleSheet(
-            "QPushButton {"
-            "  background-color: transparent;"
-            "  border: none;"
-            "  text-align: left;"
-            "  padding: 0 2px;"
-            "  color: #A1A1AA;"
-            "  font-family: 'Segoe UI';"
-            "  font-size: 12px;"
-            "  font-weight: 600;"
-            "}"
-            "QPushButton:hover {"
-            "  color: #FAFAFA;"
-            "}"
-        )
-        self.advanced_toggle_btn.clicked.connect(self._on_toggle_advanced)
-        body_layout.addWidget(self.advanced_toggle_btn)
-
-        self.advanced_panel = QFrame(body)
-        self.advanced_panel.setObjectName("advancedPanel")
-        self.advanced_panel.setStyleSheet(
-            "#advancedPanel {"
-            "  background-color: #1F1F23;"
-            "  border: 1px solid #27272A;"
-            "  border-radius: 12px;"
-            "}"
-        )
-        adv_layout = QVBoxLayout(self.advanced_panel)
-        adv_layout.setContentsMargins(14, 12, 14, 14)
-        adv_layout.setSpacing(0)
-
-        # Provider selector
-        self.provider_section_label = self._make_section_label(tr(self._lang, "ai_provider_label"), self.advanced_panel)
-        adv_layout.addWidget(self.provider_section_label)
-        adv_layout.addSpacing(6)
-
-        provider_box = QFrame(self.advanced_panel)
-        provider_box.setObjectName("providerSwitch")
-        provider_box.setStyleSheet(
-            "#providerSwitch {"
-            "  background-color: #18181B;"
-            "  border: 1px solid #27272A;"
-            "  border-radius: 10px;"
-            "}"
-        )
-        provider_layout = QHBoxLayout(provider_box)
-        provider_layout.setContentsMargins(3, 3, 3, 3)
-        provider_layout.setSpacing(4)
-
-        for slug, (label, _url, _model) in AI_PROVIDERS.items():
-            pbtn = QPushButton(label, provider_box)
-            pbtn.setCheckable(True)
-            pbtn.setFixedHeight(30)
-            pbtn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            pbtn.setCursor(Qt.CursorShape.PointingHandCursor)
-            pbtn.clicked.connect(lambda _checked=False, s=slug: self._set_provider(s))
-            self.provider_buttons[slug] = pbtn
-            provider_layout.addWidget(pbtn, 1)
-
-        adv_layout.addWidget(provider_box)
-        adv_layout.addSpacing(10)
-
-        # Personal AI API Key
-        self.api_key_section_label = self._make_section_label(tr(self._lang, "api_key_label"), self.advanced_panel)
-        adv_layout.addWidget(self.api_key_section_label)
-        adv_layout.addSpacing(6)
-
-        api_row = QHBoxLayout()
-        api_row.setContentsMargins(0, 0, 0, 0)
-        api_row.setSpacing(8)
-
-        self.api_key_input = QLineEdit(self.advanced_panel)
-        self.api_key_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key_input.setPlaceholderText(tr(self._lang, "api_key_placeholder"))
-        self.api_key_input.setFixedHeight(38)
-        self.api_key_input.setStyleSheet(self._line_edit_style())
-        api_row.addWidget(self.api_key_input, 1)
-
-        self.toggle_key_btn = QPushButton(tr(self._lang, "show_key_btn"), self.advanced_panel)
-        self.toggle_key_btn.setFixedHeight(38)
-        self.toggle_key_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.toggle_key_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.toggle_key_btn.setStyleSheet(self._secondary_btn_style(padding="0 12px", radius=10, color="#A1A1AA"))
-        self.toggle_key_btn.clicked.connect(self._on_toggle_api_visibility)
-        api_row.addWidget(self.toggle_key_btn)
-
-        adv_layout.addLayout(api_row)
-        adv_layout.addSpacing(10)
-
-        # Optional Proxy URL
-        self.proxy_url_section_label = self._make_section_label(tr(self._lang, "proxy_url_label"), self.advanced_panel)
-        adv_layout.addWidget(self.proxy_url_section_label)
-        adv_layout.addSpacing(6)
-
-        self.proxy_url_input = QLineEdit(self.advanced_panel)
-        self.proxy_url_input.setPlaceholderText(tr(self._lang, "proxy_url_placeholder"))
-        self.proxy_url_input.setFixedHeight(38)
-        self.proxy_url_input.setStyleSheet(self._line_edit_style())
-        adv_layout.addWidget(self.proxy_url_input)
-
-        self.advanced_panel.hide()
-        body_layout.addWidget(self.advanced_panel)
         body_layout.addSpacing(16)
 
         # Bottom action bar
@@ -1187,24 +1065,6 @@ class SettingsWindow(QWidget):
         body_layout.addLayout(bottom_row)
         card_layout.addWidget(body)
         self._apply_lang_button_styles()
-        self._apply_provider_button_styles()
-
-    @staticmethod
-    def _line_edit_style() -> str:
-        return (
-            "QLineEdit {"
-            "  background-color: #111113;"
-            "  border: 1px solid #27272A;"
-            "  border-radius: 10px;"
-            "  padding: 0 12px;"
-            "  color: #FAFAFA;"
-            "  font-family: 'Segoe UI';"
-            "  font-size: 13px;"
-            "}"
-            "QLineEdit:focus {"
-            "  border-color: #52525B;"
-            "}"
-        )
 
     def _make_section_label(self, text: str, parent: QWidget) -> QLabel:
         label = QLabel(text, parent)
@@ -1311,16 +1171,6 @@ class SettingsWindow(QWidget):
             btn.setChecked(is_active)
             btn.setStyleSheet(self._segmented_btn_style(is_active))
 
-    def _apply_provider_button_styles(self) -> None:
-        for slug, btn in self.provider_buttons.items():
-            is_active = slug == self._ai_provider
-            btn.setChecked(is_active)
-            btn.setStyleSheet(self._segmented_btn_style(is_active))
-
-    def _set_provider(self, provider: str) -> None:
-        self._ai_provider = normalize_provider(provider)
-        self._apply_provider_button_styles()
-
     def set_language(self, lang: str) -> None:
         """Switch UI language immediately without restarting."""
         self._lang = normalize_language(lang)
@@ -1329,11 +1179,6 @@ class SettingsWindow(QWidget):
         self.adjustSize()
 
     def _refresh_ai_stats_label(self) -> None:
-        if not self.ai_mode_toggle.isChecked():
-            self.ai_stats_label.setText(tr(self._lang, "ai_mode_off_desc"))
-            self.sync_now_btn.setEnabled(False)
-            return
-
         sync_running = self._sync_worker is not None and self._sync_worker.isRunning()
         self.sync_now_btn.setEnabled(not sync_running)
 
@@ -1369,16 +1214,6 @@ class SettingsWindow(QWidget):
         self.harsh_title_label.setText(tr(self._lang, "harsh_title"))
         self._update_harsh_desc_label(self.harsh_toggle.isChecked())
 
-        arrow = "▾" if self._advanced_expanded else "▸"
-        self.advanced_toggle_btn.setText(f"{arrow}  {tr(self._lang, 'advanced_toggle')}")
-        self.provider_section_label.setText(tr(self._lang, "ai_provider_label"))
-        self.api_key_section_label.setText(tr(self._lang, "api_key_label"))
-        self.api_key_input.setPlaceholderText(tr(self._lang, "api_key_placeholder"))
-        self.proxy_url_section_label.setText(tr(self._lang, "proxy_url_label"))
-        self.proxy_url_input.setPlaceholderText(tr(self._lang, "proxy_url_placeholder"))
-        is_hidden = self.api_key_input.echoMode() == QLineEdit.EchoMode.Password
-        self.toggle_key_btn.setText(tr(self._lang, "show_key_btn" if is_hidden else "hide_key_btn"))
-
         self.cooldown_section_label.setText(tr(self._lang, "cooldown_label"))
         self.wake_delay_section_label.setText(tr(self._lang, "wake_delay_label"))
         sec_suffix = f" {tr(self._lang, 'sec_unit')}"
@@ -1393,16 +1228,6 @@ class SettingsWindow(QWidget):
         is_loading = self._preview_worker is not None and self._preview_worker.isRunning()
         self.test_btn.setText(tr(self._lang, "loading_btn" if is_loading else "test_btn"))
         self.save_btn.setText(tr(self._lang, "save_btn"))
-
-    def _on_toggle_advanced(self, checked: bool) -> None:
-        self._advanced_expanded = bool(checked)
-        self.advanced_panel.setVisible(self._advanced_expanded)
-        arrow = "▾" if self._advanced_expanded else "▸"
-        self.advanced_toggle_btn.setText(f"{arrow}  {tr(self._lang, 'advanced_toggle')}")
-        self.adjustSize()
-
-    def _on_ai_mode_toggled(self, _checked: bool) -> None:
-        self._refresh_ai_stats_label()
 
     def _on_sync_now_clicked(self) -> None:
         if self._sync_worker is not None and self._sync_worker.isRunning():
@@ -1435,14 +1260,12 @@ class SettingsWindow(QWidget):
         config = read_env_config()
         self._lang = normalize_language(config["APP_LANGUAGE"])
         self._ai_provider = normalize_provider(config["AI_PROVIDER"])
-        self.ai_mode_toggle.set_checked_instant(parse_bool(config["AI_MODE"], default=True))
+        self._api_key = config["AI_API_KEY"]
+        self._proxy_url = config["AI_PROXY_URL"]
         self.harsh_toggle.set_checked_instant(parse_bool(config["ALLOW_HARSH_QUOTES"], default=True))
-        self.api_key_input.setText(config["AI_API_KEY"])
-        self.proxy_url_input.setText(config["AI_PROXY_URL"])
         self.cooldown_spin.setValue(int(config["COOLDOWN_SEC"]))
         self.wake_delay_spin.setValue(int(config["WAKE_DELAY_SEC"]))
         self._apply_lang_button_styles()
-        self._apply_provider_button_styles()
         self.refresh_autostart_status()
         self._retranslate_ui()
 
@@ -1500,15 +1323,6 @@ class SettingsWindow(QWidget):
         self.autostart_toggle.setEnabled(True)
         self.autostart_toggle.set_checked_instant(actual_enabled)
         self._apply_autostart_label(actual_enabled, error_msg)
-
-    def _on_toggle_api_visibility(self) -> None:
-        is_hidden = self.api_key_input.echoMode() == QLineEdit.EchoMode.Password
-        if is_hidden:
-            self.api_key_input.setEchoMode(QLineEdit.EchoMode.Normal)
-            self.toggle_key_btn.setText(tr(self._lang, "hide_key_btn"))
-        else:
-            self.api_key_input.setEchoMode(QLineEdit.EchoMode.Password)
-            self.toggle_key_btn.setText(tr(self._lang, "show_key_btn"))
 
     def _refresh_sticker_status(self) -> None:
         sticker = get_current_sticker_path()
@@ -1574,14 +1388,14 @@ class SettingsWindow(QWidget):
     def _on_save_clicked(self) -> None:
         try:
             save_env_config(
-                api_key=self.api_key_input.text().strip(),
+                api_key=self._api_key,
                 cooldown_sec=self.cooldown_spin.value(),
                 wake_delay_sec=self.wake_delay_spin.value(),
                 app_language=self._lang,
                 allow_harsh_quotes=self.harsh_toggle.isChecked(),
-                ai_mode=self.ai_mode_toggle.isChecked(),
+                ai_mode=True,
                 ai_provider=self._ai_provider,
-                ai_proxy_url=self.proxy_url_input.text().strip(),
+                ai_proxy_url=self._proxy_url,
             )
         except OSError:
             self._show_toast(tr(self._lang, "save_err_toast"), is_error=True)
@@ -1611,9 +1425,9 @@ class SettingsWindow(QWidget):
 
         import focus_popup
 
-        api_key = self.api_key_input.text().strip()
-        proxy_url = self.proxy_url_input.text().strip()
-        ai_mode = self.ai_mode_toggle.isChecked()
+        api_key = self._api_key
+        proxy_url = self._proxy_url
+        ai_mode = True
         allow_harsh = self.harsh_toggle.isChecked()
 
         # Instant preview from SQLite when no personal live API key/proxy is configured
@@ -1663,8 +1477,8 @@ class SettingsWindow(QWidget):
         if self._preview_window is not None:
             self._preview_window.force_close()
 
-        api_key = self.api_key_input.text().strip()
-        proxy_url = self.proxy_url_input.text().strip()
+        api_key = self._api_key
+        proxy_url = self._proxy_url
         is_ai = source in ("shared_ai", "live_ai")
         self._preview_window = focus_popup.FocusQuoteWindow(
             initial_quote=quote_text,
@@ -1679,7 +1493,7 @@ class SettingsWindow(QWidget):
             remote_updated_at=remote_updated_at,
             ai_provider=self._ai_provider,
             proxy_url=proxy_url,
-            ai_mode=self.ai_mode_toggle.isChecked(),
+            ai_mode=True,
             store=store or QuoteStore(DB_FILE, QUOTES_FILE),
         )
         self._preview_window.show_with_fade()

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtWidgets import QFileDialog, QLineEdit
+from PyQt6.QtWidgets import QFileDialog
 
 import quote_store
 import settings_window
@@ -232,7 +232,7 @@ def test_is_autostart_enabled_uses_schtasks_xml(tmp_path, monkeypatch):
 # GUI widget tests
 # --------------------------------------------------------------------------- #
 @pytest.mark.gui
-def test_settings_window_advanced_panel_key_and_sticker_safety(qtbot, tmp_path, monkeypatch):
+def test_settings_window_no_advanced_or_ai_toggle_and_sticker_safety(qtbot, tmp_path, monkeypatch):
     assets_dir = tmp_path / "assets"
     assets_dir.mkdir()
     existing_sticker = assets_dir / "sticker.png"
@@ -253,16 +253,12 @@ def test_settings_window_advanced_panel_key_and_sticker_safety(qtbot, tmp_path, 
     qtbot.addWidget(win)
     win.show()
 
-    # Advanced section is collapsed by default
-    assert win.advanced_panel.isVisible() is False
-    win.advanced_toggle_btn.click()
-    assert win.advanced_panel.isVisible() is True
-
-    # API key visibility toggle
-    assert win.api_key_input.echoMode() == QLineEdit.EchoMode.Password
-    win._on_toggle_api_visibility()
-    assert win.api_key_input.echoMode() == QLineEdit.EchoMode.Normal
-    assert win.toggle_key_btn.text() == "Скрыть"
+    # Advanced section and second AI toggle must not exist
+    assert not hasattr(win, "advanced_panel")
+    assert not hasattr(win, "advanced_toggle_btn")
+    assert not hasattr(win, "ai_mode_toggle")
+    assert not hasattr(win, "api_key_input")
+    assert not hasattr(win, "proxy_url_input")
 
     # Selecting corrupt image must fail safely without deleting existing sticker
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args, **kwargs: (str(corrupt_file), ""))
@@ -280,8 +276,12 @@ def test_settings_window_advanced_panel_key_and_sticker_safety(qtbot, tmp_path, 
 
 
 @pytest.mark.gui
-def test_settings_window_live_language_switching_ai_mode_and_save(qtbot, tmp_path, monkeypatch):
+def test_settings_window_live_language_switching_and_save_preserves_env(qtbot, tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
+    env_file.write_text(
+        "AI_API_KEY=sk-existing\nAI_PROVIDER=openrouter\nAI_PROXY_URL=https://proxy.example.com\n",
+        encoding="utf-8",
+    )
     db_file = tmp_path / "focusquote.db"
     monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
     monkeypatch.setattr(settings_window, "DB_FILE", db_file)
@@ -292,43 +292,45 @@ def test_settings_window_live_language_switching_ai_mode_and_save(qtbot, tmp_pat
     qtbot.addWidget(win)
     win.show()
 
+    # Default Russian labels
+    assert win.ai_mode_title_label.text() == "База фраз"
+    assert win.sync_now_btn.text() == "Обновить"
+    assert win.sync_now_btn.isEnabled() is True
+
     # Switch to Kazakh
     win.lang_buttons["kk"].click()
     assert win.header_title_label.text() == "БАПТАУЛАР · FOCUSQUOTE"
     assert win.autostart_title_label.text() == "Автоіске қосу"
-    assert win.ai_mode_title_label.text() == "ЖИ-фразалар (тегін)"
-    assert win.sync_now_btn.text() == "Қазір жаңарту"
+    assert win.ai_mode_title_label.text() == "Фразалар базасы"
+    assert win.sync_now_btn.text() == "Жаңарту"
     assert win.harsh_title_label.text() == "Қатаң фразалар"
     assert win.cooldown_spin.suffix() == " с"
     assert win.test_btn.text() == "Терезені тексеру"
     assert win.save_btn.text() == "Сақтау"
-
-    # Toggle AI mode off and check description
-    win.ai_mode_toggle.setChecked(False)
-    assert win.sync_now_btn.isEnabled() is False
-    assert "тек кіріктірілген" in win.ai_stats_label.text()
 
     # Toggle harsh off and switch to English
     win.harsh_toggle.setChecked(False)
     win.lang_buttons["en"].click()
     assert win.header_title_label.text() == "SETTINGS · FOCUSQUOTE"
     assert win.autostart_title_label.text() == "Autostart"
-    assert win.ai_mode_title_label.text() == "AI quotes (free)"
+    assert win.ai_mode_title_label.text() == "Quote library"
+    assert win.sync_now_btn.text() == "Update"
     assert win.harsh_title_label.text() == "Blunt quotes"
     assert win.harsh_desc_label.text() == "Calm, neutral focus reminders only"
     assert win.cooldown_spin.suffix() == " s"
     assert win.test_btn.text() == "Preview card"
     assert win.save_btn.text() == "Save"
 
-    # Select OpenRouter inside Advanced and save
-    win.provider_buttons["openrouter"].click()
+    # Save and verify existing .env credentials/provider are preserved
     win._on_save_clicked()
     assert win.toast_label.text() == "Saved"
     saved = settings_window.read_env_config()
     assert saved["APP_LANGUAGE"] == "en"
-    assert saved["AI_MODE"] == "false"
+    assert saved["AI_MODE"] == "true"
     assert saved["ALLOW_HARSH_QUOTES"] == "false"
+    assert saved["AI_API_KEY"] == "sk-existing"
     assert saved["AI_PROVIDER"] == "openrouter"
+    assert saved["AI_PROXY_URL"] == "https://proxy.example.com"
 
     win.close()
 
