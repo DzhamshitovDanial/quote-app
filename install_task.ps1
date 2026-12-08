@@ -116,19 +116,19 @@ try {
     $tUnlock.StateChange = 8
     $tUnlock.UserId = $TargetUser
 
-    # 3. При выходе из спящего режима (S3 Power-Troubleshooter EventID 1 + Windows 11 Modern Standby EventID 507)
+    # 3. При выходе из спящего режима (S3 Power-Troubleshooter EventID 1 + Windows 11 Modern Standby EventID 507 + Kernel-Power EventID 107)
     $tWake = $td.Triggers.Create(0)
     $tWake.Enabled = $true
-    $tWake.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[(Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1) or (Provider[@Name=''Microsoft-Windows-Kernel-Power''] and EventID=507)]]</Select></Query></QueryList>'
+    $tWake.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[(Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1) or (Provider[@Name=''Microsoft-Windows-Kernel-Power''] and (EventID=507 or EventID=107))]]</Select></Query></QueryList>'
 
     $action = $td.Actions.Create(0)
     if ($UseExe) {
-        $action.Path = $ExePath
+        $action.Path = if ($ExePath -match '\s') { "`"$ExePath`"" } else { $ExePath }
         $action.Arguments = ""
         $action.WorkingDirectory = Split-Path -Parent $ExePath
     }
     else {
-        $action.Path = $PythonwPath
+        $action.Path = if ($PythonwPath -match '\s') { "`"$PythonwPath`"" } else { $PythonwPath }
         $action.Arguments = "`"$ScriptPath`""
         $action.WorkingDirectory = $PSScriptRoot
     }

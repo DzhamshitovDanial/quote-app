@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $ScriptPath = Join-Path $PSScriptRoot "focus_popup.py"
 $IconPath = Join-Path $PSScriptRoot "assets\icon.ico"

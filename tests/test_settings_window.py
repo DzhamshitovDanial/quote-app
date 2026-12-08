@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import base64
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtGui import QColor, QImage
@@ -102,6 +106,119 @@ def test_ps_encoded_utf16le_roundtrip():
     encoded = settings_window._ps_encoded(script)
     decoded = base64.b64decode(encoded).decode("utf-16-le")
     assert decoded == script
+
+
+# --------------------------------------------------------------------------- #
+# PowerShell BOM, parsing, subprocess decoding & Task Scheduler XML checks
+# --------------------------------------------------------------------------- #
+def test_powershell_scripts_have_utf8_bom():
+    root = Path(__file__).resolve().parent.parent
+    for name in ("install_task.ps1", "uninstall_task.ps1", "create_shortcut.ps1"):
+        raw = (root / name).read_bytes()
+        assert raw.startswith(b"\xef\xbb\xbf"), f"{name} is missing UTF-8 BOM"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 only")
+def test_powershell_scripts_parse_cleanly_on_windows():
+    root = Path(__file__).resolve().parent.parent
+    for name in ("install_task.ps1", "uninstall_task.ps1", "create_shortcut.ps1", "build.ps1"):
+        script_path = str(root / name)
+        ps_cmd = (
+            "$errs = $null; "
+            f"[System.Management.Automation.Language.Parser]::ParseFile('{script_path}', [ref]$null, [ref]$errs) | Out-Null; "
+            "if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_.Message }; exit 1 }"
+        )
+        res = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True,
+            timeout=10,
+        )
+        assert res.returncode == 0, (
+            f"{name} failed Windows PowerShell parse: "
+            f"{settings_window._decode_subprocess_output(res.stderr)}"
+        )
+
+
+def test_decode_subprocess_output_handles_utf8_utf16_and_cp866():
+    assert settings_window._decode_subprocess_output("Ошибка доступа".encode()) == "Ошибка доступа"
+    assert (
+        settings_window._decode_subprocess_output(b"\xff\xfe" + "Ошибка".encode("utf-16-le"))
+        == "Ошибка"
+    )
+    assert settings_window._decode_subprocess_output("Ошибка запуска".encode("cp866")) == "Ошибка запуска"
+
+
+def _make_task_xml(command: str, arguments: str = "", enabled: str = "true") -> bytes:
+    args_xml = f"<Arguments>{arguments}</Arguments>" if arguments else ""
+    xml_str = (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        f"  <Settings><Enabled>{enabled}</Enabled></Settings>\n"
+        f"  <Actions><Exec><Command>{command}</Command>{args_xml}</Exec></Actions>\n"
+        "</Task>\n"
+    )
+    return xml_str.encode("utf-8")
+
+
+def test_is_task_xml_active_for_current_app(tmp_path, monkeypatch):
+    fake_base = tmp_path / "app"
+    fake_base.mkdir()
+    script_file = fake_base / "focus_popup.py"
+    script_file.write_text("# stub\n", encoding="utf-8")
+    exe_file = fake_base / "FocusQuote.exe"
+    exe_file.write_bytes(b"exe")
+    other_exe = tmp_path / "other" / "FocusQuote.exe"
+    other_exe.parent.mkdir()
+    other_exe.write_bytes(b"old-exe")
+
+    monkeypatch.setattr(settings_window, "BASE_DIR", fake_base)
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    # Valid script task (with UTF-16 XML header in 8-bit UTF-8 bytes)
+    valid_script_xml = _make_task_xml(sys.executable, f'"{script_file}"')
+    assert settings_window._is_task_xml_active_for_current_app(valid_script_xml) is True
+
+    # Disabled task in Task Scheduler
+    disabled_xml = _make_task_xml(sys.executable, f'"{script_file}"', enabled="false")
+    assert settings_window._is_task_xml_active_for_current_app(disabled_xml) is False
+
+    # Missing executable path
+    missing_exe_xml = _make_task_xml(str(tmp_path / "missing_pythonw.exe"), f'"{script_file}"')
+    assert settings_window._is_task_xml_active_for_current_app(missing_exe_xml) is False
+
+    # Moved or missing focus_popup.py in script mode
+    moved_script_xml = _make_task_xml(sys.executable, f'"{tmp_path / "elsewhere" / "focus_popup.py"}"')
+    assert settings_window._is_task_xml_active_for_current_app(moved_script_xml) is False
+
+    # Frozen mode matching sys.executable vs pointing to an old executable
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe_file))
+    assert settings_window._is_task_xml_active_for_current_app(_make_task_xml(f'"{exe_file}"')) is True
+    assert settings_window._is_task_xml_active_for_current_app(_make_task_xml(f'"{other_exe}"')) is False
+
+
+def test_is_autostart_enabled_uses_schtasks_xml(tmp_path, monkeypatch):
+    fake_base = tmp_path / "app"
+    fake_base.mkdir()
+    script_file = fake_base / "focus_popup.py"
+    script_file.write_text("# stub\n", encoding="utf-8")
+    monkeypatch.setattr(settings_window, "BASE_DIR", fake_base)
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    monkeypatch.setattr(
+        settings_window.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout=b""),
+    )
+    assert settings_window.is_autostart_enabled() is False
+
+    valid_xml = _make_task_xml(sys.executable, f'"{script_file}"')
+    monkeypatch.setattr(
+        settings_window.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=valid_xml),
+    )
+    assert settings_window.is_autostart_enabled() is True
 
 
 # --------------------------------------------------------------------------- #

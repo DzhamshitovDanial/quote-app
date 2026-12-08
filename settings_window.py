@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+import locale
 import math
 import os
 import re
+import shlex
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -182,16 +187,125 @@ def get_current_sticker_path() -> Path | None:
     return None
 
 
+def _decode_subprocess_output(raw: bytes | str | None) -> str:
+    """Decode Windows console/XML subprocess output across UTF-16, UTF-8, and OEM/ANSI."""
+    if raw is None:
+        return ""
+    if isinstance(raw, str):
+        return raw
+    if not raw:
+        return ""
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in raw[:64]:
+        return raw.decode("utf-16", errors="replace")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+
+    preferred = locale.getpreferredencoding(False) or ""
+    for enc in ("cp866", "cp1251", "mbcs", preferred):
+        if not enc:
+            continue
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _extract_first_arg(arguments: str) -> str:
+    """Extract the first argument token from a Task Scheduler Arguments string."""
+    stripped = arguments.strip()
+    if not stripped:
+        return ""
+    try:
+        parts = shlex.split(stripped, posix=False)
+        if parts:
+            return parts[0].strip().strip('"')
+    except ValueError:
+        pass
+    if stripped.startswith('"'):
+        end_idx = stripped.find('"', 1)
+        if end_idx > 1:
+            return stripped[1:end_idx]
+        return stripped.lstrip('"')
+    return stripped.split()[0]
+
+
+def _find_xml_child(parent: ET.Element, local_name: str) -> ET.Element | None:
+    """Return the first direct child matching local_name regardless of XML namespace."""
+    for child in parent:
+        if child.tag.split("}")[-1] == local_name:
+            return child
+    return None
+
+
+def _is_task_xml_active_for_current_app(xml_bytes: bytes | str) -> bool:
+    """Check that exported Task Scheduler XML is enabled and points to the current app."""
+    text = _decode_subprocess_output(xml_bytes).strip()
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return True
+
+    settings_elem = _find_xml_child(root, "Settings")
+    if settings_elem is not None:
+        enabled_elem = _find_xml_child(settings_elem, "Enabled")
+        if enabled_elem is not None and (enabled_elem.text or "").strip().lower() == "false":
+            return False
+
+    actions_elem = _find_xml_child(root, "Actions")
+    exec_elem = _find_xml_child(actions_elem, "Exec") if actions_elem is not None else None
+    cmd_elem = _find_xml_child(exec_elem, "Command") if exec_elem is not None else None
+    if cmd_elem is None or not (cmd_elem.text or "").strip():
+        return False
+
+    cmd_raw = os.path.expandvars((cmd_elem.text or "").strip()).strip('"').strip()
+    if not cmd_raw:
+        return False
+
+    cmd_path = Path(cmd_raw)
+    if cmd_path.is_file():
+        resolved_cmd = cmd_path.resolve()
+    else:
+        found_cmd = shutil.which(cmd_raw)
+        if not found_cmd:
+            return False
+        resolved_cmd = Path(found_cmd).resolve()
+
+    if getattr(sys, "frozen", False):
+        return os.path.normcase(str(resolved_cmd)) == os.path.normcase(
+            str(Path(sys.executable).resolve())
+        )
+
+    args_elem = _find_xml_child(exec_elem, "Arguments") if exec_elem is not None else None
+    args_raw = (args_elem.text or "").strip() if args_elem is not None else ""
+    if args_raw:
+        first_arg = _extract_first_arg(args_raw)
+        arg_expanded = os.path.expandvars(first_arg).strip('"').strip()
+        if arg_expanded.lower().endswith(".py"):
+            arg_path = Path(arg_expanded)
+            if not arg_path.is_file():
+                return False
+            expected_script = (BASE_DIR / "focus_popup.py").resolve()
+            if os.path.normcase(str(arg_path.resolve())) != os.path.normcase(str(expected_script)):
+                return False
+
+    return True
+
+
 def is_autostart_enabled() -> bool:
-    """Check whether the FocusQuote task exists in Windows Task Scheduler."""
+    """Check whether the FocusQuote task exists, is enabled, and points to this app."""
     try:
         result = subprocess.run(
-            ["schtasks", "/Query", "/TN", TASK_NAME],
+            ["schtasks", "/Query", "/TN", TASK_NAME, "/XML"],
             capture_output=True,
             creationflags=CREATE_NO_WINDOW,
             timeout=5,
         )
-        return result.returncode == 0
+        if result.returncode != 0:
+            return False
+        return _is_task_xml_active_for_current_app(result.stdout)
     except (OSError, subprocess.SubprocessError):
         return False
 
@@ -212,6 +326,18 @@ def _resolve_pythonw_for_task() -> str:
 
 def _resolve_target_user() -> str:
     """Resolve DOMAIN\\Username for Task Scheduler registration."""
+    if sys.platform == "win32":
+        try:
+            secur32 = ctypes.WinDLL("secur32")
+            size = ctypes.c_ulong(0)
+            secur32.GetUserNameExW(2, None, ctypes.byref(size))
+            if size.value > 0:
+                buf = ctypes.create_unicode_buffer(size.value)
+                if secur32.GetUserNameExW(2, buf, ctypes.byref(size)) and buf.value.strip():
+                    return buf.value.strip()
+        except (AttributeError, OSError, ValueError):
+            pass
+
     username = os.environ.get("USERNAME", "").strip()
     domain = os.environ.get("USERDOMAIN", "").strip()
     if domain and username:
@@ -297,13 +423,10 @@ class TaskToggleWorker(QThread):
                     ],
                     cwd=str(script_path.parent),
                     capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
                     creationflags=CREATE_NO_WINDOW,
                     timeout=15,
                 )
-                non_elevated_stderr = (non_elevated.stderr or "").strip()
+                non_elevated_stderr = _decode_subprocess_output(non_elevated.stderr).strip()
             except subprocess.TimeoutExpired:
                 non_elevated_stderr = tr(self._lang, "autostart_err_timeout")
 
@@ -355,9 +478,6 @@ class TaskToggleWorker(QThread):
                     ],
                     cwd=str(script_path.parent),
                     capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
                     creationflags=CREATE_NO_WINDOW,
                 )
 
@@ -373,7 +493,7 @@ class TaskToggleWorker(QThread):
                         error_msg = file_err.splitlines()[0][:120]
 
                 if not error_msg:
-                    outer_err = (elevated.stderr or "").strip()
+                    outer_err = _decode_subprocess_output(elevated.stderr).strip()
                     lower_outer = outer_err.lower()
                     if elevated.returncode != 0 and any(
                         token in lower_outer for token in ("1223", "cancel", "отмен")
@@ -1221,7 +1341,7 @@ class SettingsWindow(QWidget):
             store = QuoteStore(DB_FILE, QUOTES_FILE)
             store.import_builtin_quotes()
             stats = store.get_stats(self._lang, allow_harsh=self.harsh_toggle.isChecked())
-        except OSError:
+        except (OSError, sqlite3.Error):
             stats = {"total": 0, "unseen": 0, "remote_updated_at": ""}
 
         total = int(stats.get("total") or 0)

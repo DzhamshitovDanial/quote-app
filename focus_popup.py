@@ -107,9 +107,7 @@ def _resolve_state_dir(fallback_dir: Path | None = None) -> Path:
 
 def _resolve_config_dir(app_dir: Path, state_dir: Path) -> Path:
     """Return writable directory for .env, focusquote.db, and user stickers."""
-    if getattr(sys, "frozen", False):
-        return app_dir if _is_dir_writable(app_dir) else state_dir
-    return app_dir
+    return app_dir if _is_dir_writable(app_dir) else state_dir
 
 
 RESOURCE_DIR = _resolve_resource_dir()
