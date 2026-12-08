@@ -118,6 +118,13 @@ def test_powershell_scripts_have_utf8_bom():
         assert raw.startswith(b"\xef\xbb\xbf"), f"{name} is missing UTF-8 BOM"
 
 
+def test_powershell_scripts_are_ascii_safe():
+    root = Path(__file__).resolve().parent.parent
+    for name in ("install_task.ps1", "uninstall_task.ps1", "create_shortcut.ps1", "build.ps1"):
+        raw = (root / name).read_bytes()
+        assert raw.decode("utf-8-sig").isascii(), f"{name} contains non-ASCII characters"
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell 5.1 only")
 def test_powershell_scripts_parse_cleanly_on_windows():
     root = Path(__file__).resolve().parent.parent

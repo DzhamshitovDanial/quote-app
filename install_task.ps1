@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$PythonwPath = "",
     [string]$TargetUser = "",
     [string]$ExePath = ""
@@ -67,7 +67,7 @@ elseif (-not (Test-Path $ScriptPath)) {
 
 if (-not $UseExe) {
     if (-not (Test-Path $ScriptPath)) {
-        Write-Error "Не найден ни FocusQuote.exe, ни основной скрипт: $ScriptPath"
+        Write-Error "Neither FocusQuote.exe nor main script was found: $ScriptPath"
         exit 1
     }
 
@@ -76,7 +76,7 @@ if (-not $UseExe) {
     }
 
     if (-not $PythonwPath) {
-        Write-Error "Не удалось найти pythonw.exe. Убедитесь, что Python 3 установлен и доступен в PATH."
+        Write-Error "Could not locate pythonw.exe. Ensure Python 3 is installed and available in PATH."
         exit 1
     }
 }
@@ -90,7 +90,7 @@ try {
     $svc.Connect()
 
     $td = $svc.NewTask(0)
-    $td.RegistrationInfo.Description = "FocusQuote: карточка против прокрастинации при входе, разблокировке и выходе из сна"
+    $td.RegistrationInfo.Description = "FocusQuote: focus reminder card on logon, unlock, and wake from sleep"
     $td.RegistrationInfo.Author = $TargetUser
 
     $td.Principal.UserId = $TargetUser
@@ -105,18 +105,18 @@ try {
     $td.Settings.ExecutionTimeLimit = "PT10M"
     $td.Settings.AllowDemandStart = $true
 
-    # 1. При входе в систему (TASK_TRIGGER_LOGON = 9)
+    # 1. On user logon (TASK_TRIGGER_LOGON = 9)
     $tLogon = $td.Triggers.Create(9)
     $tLogon.Enabled = $true
     $tLogon.UserId = $TargetUser
 
-    # 2. При разблокировке экрана (TASK_TRIGGER_SESSION_STATE_CHANGE = 11, TASK_SESSION_UNLOCK = 8)
+    # 2. On session unlock (TASK_TRIGGER_SESSION_STATE_CHANGE = 11, TASK_SESSION_UNLOCK = 8)
     $tUnlock = $td.Triggers.Create(11)
     $tUnlock.Enabled = $true
     $tUnlock.StateChange = 8
     $tUnlock.UserId = $TargetUser
 
-    # 3. При выходе из спящего режима (S3 Power-Troubleshooter EventID 1 + Windows 11 Modern Standby EventID 507 + Kernel-Power EventID 107)
+    # 3. On wake from sleep (S3 Power-Troubleshooter EventID 1 + Windows 11 Modern Standby EventID 507 + Kernel-Power EventID 107)
     $tWake = $td.Triggers.Create(0)
     $tWake.Enabled = $true
     $tWake.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[(Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1) or (Provider[@Name=''Microsoft-Windows-Kernel-Power''] and (EventID=507 or EventID=107))]]</Select></Query></QueryList>'
@@ -136,16 +136,16 @@ try {
     $rootFolder = $svc.GetFolder("\")
     $rootFolder.RegisterTaskDefinition($TaskName, $td, 6, $null, $null, 3) | Out-Null
 
-    Write-Host "Задача '$TaskName' успешно создана в Планировщике заданий Windows." -ForegroundColor Green
+    Write-Host "Task '$TaskName' registered successfully in Windows Task Scheduler." -ForegroundColor Green
     if ($UseExe) {
-        Write-Host "Приложение: $ExePath"
+        Write-Host "Application: $ExePath"
     }
     else {
-        Write-Host "Интерпретатор: $PythonwPath"
-        Write-Host "Скрипт: $ScriptPath"
+        Write-Host "Interpreter: $PythonwPath"
+        Write-Host "Script: $ScriptPath"
     }
 }
 catch {
-    Write-Error "Не удалось зарегистрировать задачу '$TaskName'. Попробуйте запустить PowerShell от имени администратора. Детали: $_"
+    Write-Error "Failed to register task '$TaskName'. Try running PowerShell as Administrator. Details: $_"
     exit 1
 }

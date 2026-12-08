@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+
+- Multi-language UI and quote pools (Kazakh, Russian, English).
+- Free shared daily AI quotes library synced into local SQLite storage with
+  non-repeating deck-of-cards traversal.
+- Optional personal AI provider selection (DeepSeek, OpenRouter, Groq) and
+  harsh-quotes toggle.
+
+### Fixed
+
+- Standalone `FocusQuote.exe` frozen-build path resolution and Task Scheduler
+  autostart support.
+- Converted PowerShell helper scripts (`install_task.ps1`, `uninstall_task.ps1`,
+  `create_shortcut.ps1`) to pure ASCII with UTF-8 BOM so Windows PowerShell 5.1
+  never fails on CP1251/non-ASCII locales.
+- Quoted Task Scheduler executable paths containing spaces and added
+  `Kernel-Power` EventID `107` wake trigger.
+- Validated registered Task Scheduler XML target/enabled state and Win32
+  `GetUserNameExW` user resolution in `settings_window.py`.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added
@@ -34,5 +56,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Runtime state (`last_quote.txt`) is now written to `%LOCALAPPDATA%\FocusQuote`
   so the app works when installed in a read-only location such as Program Files.
 
-[Unreleased]: https://github.com/DzhamshitovDanial/quote-app/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/DzhamshitovDanial/quote-app/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/DzhamshitovDanial/quote-app/releases/tag/v1.1.0
 [1.0.0]: https://github.com/DzhamshitovDanial/quote-app/releases/tag/v1.0.0

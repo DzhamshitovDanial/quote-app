@@ -50,12 +50,12 @@ $ExePath = if (Test-Path $ScriptPath) { $null } else { Resolve-ExePath -ProjectD
 $PythonwPath = $null
 if (-not $ExePath) {
     if (-not (Test-Path $ScriptPath)) {
-        Write-Error "Не найден ни FocusQuote.exe, ни основной скрипт: $ScriptPath"
+        Write-Error "Neither FocusQuote.exe nor main script was found: $ScriptPath"
         exit 1
     }
     $PythonwPath = Resolve-PythonwPath -ProjectDir $PSScriptRoot
     if (-not $PythonwPath) {
-        Write-Error "Не удалось найти pythonw.exe. Убедитесь, что Python 3 установлен и доступен в PATH."
+        Write-Error "Could not locate pythonw.exe. Ensure Python 3 is installed and available in PATH."
         exit 1
     }
 }
@@ -79,7 +79,7 @@ foreach ($LnkPath in $ShortcutTargets) {
         $Shortcut.Arguments = "`"$ScriptPath`" --settings"
         $Shortcut.WorkingDirectory = $PSScriptRoot
     }
-    $Shortcut.Description = "Настройки FocusQuote"
+    $Shortcut.Description = "FocusQuote Settings"
     if (Test-Path $IconPath) {
         $Shortcut.IconLocation = "$IconPath,0"
     }
@@ -87,5 +87,5 @@ foreach ($LnkPath in $ShortcutTargets) {
         $Shortcut.IconLocation = "$ExePath,0"
     }
     $Shortcut.Save()
-    Write-Host "Создан ярлык: $LnkPath" -ForegroundColor Green
+    Write-Host "Shortcut created: $LnkPath" -ForegroundColor Green
 }

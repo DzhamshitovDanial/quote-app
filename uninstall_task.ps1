@@ -16,14 +16,14 @@ try {
     }
 
     if ($null -eq $existing) {
-        Write-Host "Задача '$TaskName' не найдена в Планировщике заданий." -ForegroundColor Yellow
+        Write-Host "Task '$TaskName' was not found in Task Scheduler." -ForegroundColor Yellow
         exit 0
     }
 
     $rootFolder.DeleteTask($TaskName, 0)
-    Write-Host "Задача '$TaskName' успешно удалена из Планировщика заданий Windows." -ForegroundColor Green
+    Write-Host "Task '$TaskName' removed successfully from Windows Task Scheduler." -ForegroundColor Green
 }
 catch {
-    Write-Error "Не удалось удалить задачу '$TaskName'. Попробуйте запустить PowerShell от имени администратора. Детали: $_"
+    Write-Error "Failed to remove task '$TaskName'. Try running PowerShell as Administrator. Details: $_"
     exit 1
 }
