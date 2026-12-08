@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-07",
+  "updated_at": "2026-12-08",
   "provider": "DeepSeek",
   "total": {
-    "kk": 30,
-    "ru": 30,
-    "en": 30
+    "kk": 40,
+    "ru": 40,
+    "en": 40
   },
   "quotes": {
     "kk": [
@@ -187,6 +187,66 @@
         "text": "Бүгінгі еріншектіктің бағасын ертеңгі өзің өтейді.",
         "category": "harsh",
         "added_at": "2026-12-07"
+      },
+      {
+        "id": "b0c37e491d3e",
+        "text": "Бүгін қай нақты нәтижеге қол жеткізсең, күнің сәтті өтті деп есептейсің?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "d7b1f8c0ce9c",
+        "text": "Қазір қолыңда тұрған істің қай бөлігін бірінші орындау керек?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "2cf5bfdbf054",
+        "text": "Осы сәтте зейініңді аударатын ең маңызды бір тапсырма қайсы?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "3b8cd4676a54",
+        "text": "Бір тапсырма таңдап, кідірмей кіріс.",
+        "category": "mantra",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "0d7ef6cb5b1a",
+        "text": "Тақырыпты оқыған соң, кітапты жауып, негізгі ойды өз сөзіңмен қысқаша жаз.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "cb3c64bdb9ef",
+        "text": "Әр бөлімнен кейін өзіңе үш сұрақ құрастырып, жауабын еске түсіріп көр.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "6c32949a5ca1",
+        "text": "Тек өз әрекетіңе назар аудар, қалғанын бақылауға тырыспа.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "39d407c3fb92",
+        "text": "Қиындықты сабырмен қарсы ал, әр минутты бағала.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "1d550de0aada",
+        "text": "Сылтау айтуды доғар, бірден іске кіріс.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "50baa487a3cb",
+        "text": "Бүгінгі еріншектік ертеңгі ауыртпалыққа айналады.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
       }
     ],
     "ru": [
@@ -369,6 +429,66 @@
         "text": "Сколько можно собираться с силами? Включай голову и работай.",
         "category": "harsh",
         "added_at": "2026-12-07"
+      },
+      {
+        "id": "666ac0346e7b",
+        "text": "Какую конкретную задачу ты решишь до следующего перерыва?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "cf65a81cad2b",
+        "text": "Что из списка дел сейчас самое важное и срочное?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "50ca78cf1b9c",
+        "text": "Какое одно действие продвинет тебя вперёд прямо сейчас?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "98a7c043620c",
+        "text": "Соберись и сделай первый шаг.",
+        "category": "mantra",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "4e9aeff60479",
+        "text": "Перед чтением главы сформулируй вопросы, на которые хочешь найти ответы, и ищи их в тексте.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "277d99d46d72",
+        "text": "После изучения темы закрой материал и нарисуй по памяти схему ключевых идей.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "3dda6b76fa87",
+        "text": "Ты не контролируешь результат, но полностью отвечаешь за свои действия.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "b5ab066ed7c0",
+        "text": "Трудности закаляют, если встречать их спокойно и без лишних эмоций.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "2693dfc2b129",
+        "text": "Хватит откладывать на потом — бери и делай сейчас.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "a99d3b5358e7",
+        "text": "Перестань искать отмазки и просто начни работать.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
       }
     ],
     "en": [
@@ -551,6 +671,66 @@
         "text": "Nobody is coming to rescue your deadline. Own the next hour.",
         "category": "harsh",
         "added_at": "2026-12-07"
+      },
+      {
+        "id": "c07c774900ca",
+        "text": "Which unfinished piece deserves your best attention right now?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "cb186fcd25d1",
+        "text": "What one task, done fully, would let you rest easy?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "8939dec2535d",
+        "text": "Where would ten focused minutes save an hour later?",
+        "category": "question",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "405eeacbfcfb",
+        "text": "Pick one thing and begin.",
+        "category": "mantra",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "30c4502f43cd",
+        "text": "Close the book and write what you remember, then check what you missed.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "231337b9ecb1",
+        "text": "Teach the hardest idea to an imaginary beginner; wherever you stumble, revisit.",
+        "category": "study",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "4459f1da979d",
+        "text": "Your effort is yours to command; outcomes are not, so release your grip on them.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "bdd25ea9df57",
+        "text": "Difficulty is expected, not unfair; meet it without complaint and do the next right action.",
+        "category": "stoic",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "e380b625ec62",
+        "text": "The plan in your head is not progress. Do the first real step.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
+      },
+      {
+        "id": "25adda0214f0",
+        "text": "You know exactly what to do, so stop negotiating with yourself and do it.",
+        "category": "harsh",
+        "added_at": "2026-12-08"
       }
     ]
   }
