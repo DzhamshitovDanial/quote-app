@@ -8,14 +8,14 @@ version = "1.2.0"
 description = "Anti-procrastination popup for Windows 11 — a hard-hitting focus check on login, unlock and wake."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "FocusQuote Contributors" }]
 keywords = ["productivity", "focus", "procrastination", "windows", "pyqt6", "popup"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Win32 (MS Windows)",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
     "Operating System :: Microsoft :: Windows :: Windows 11",
     "Operating System :: Microsoft :: Windows :: Windows 10",
     "Programming Language :: Python :: 3",

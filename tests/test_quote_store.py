@@ -224,8 +224,9 @@ def test_quote_store_sync_from_remote_fallback_and_dedup(tmp_path, monkeypatch):
         def __init__(self, body: str) -> None:
             self._body = body
 
-        def read(self) -> bytes:
-            return self._body.encode("utf-8")
+        def read(self, amt: int = -1) -> bytes:
+            data = self._body.encode("utf-8")
+            return data if amt is None or amt < 0 else data[:amt]
 
         def __enter__(self):
             return self
@@ -390,3 +391,103 @@ def test_generate_daily_quotes_accumulates_and_guards_small_batches(tmp_path):
     assert len(saved["quotes"]["ru"]) == 1
     assert len(saved["quotes"]["en"]) == 7
     assert saved["total"] == {"kk": 1, "ru": 1, "en": 7}
+
+
+def test_quote_store_sync_rejects_oversized_remote_payload(tmp_path, monkeypatch):
+    db_path = tmp_path / "focusquote.db"
+    quotes_file = tmp_path / "quotes.json"
+    quotes_file.write_text('{"en": [], "ru": [], "kk": []}', encoding="utf-8")
+
+    monkeypatch.setattr(quote_store, "MAX_RESPONSE_BYTES", 64)
+    oversized_payload = json.dumps(
+        {
+            "updated_at": "2026-12-09",
+            "provider": "DeepSeek",
+            "quotes": {
+                "en": [{"text": "Pick one concrete task and start now.", "category": "mantra"}],
+                "ru": [],
+                "kk": [],
+            },
+        }
+    )
+
+    class OversizedResp:
+        status = 200
+
+        def read(self, amt: int = -1) -> bytes:
+            data = oversized_payload.encode("utf-8")
+            return data if amt is None or amt < 0 else data[:amt]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    store = quote_store.QuoteStore(db_path, quotes_file, remote_urls=("https://example.invalid/db.json",))
+    monkeypatch.setattr(quote_store.urllib.request, "urlopen", lambda req, timeout=2.5: OversizedResp())
+
+    ok, added = store.sync_from_remote(timeout=2.5)
+    assert (ok, added) == (False, 0)
+
+
+def test_generate_daily_quotes_enforces_rolling_window_cap(tmp_path):
+    target = tmp_path / "ai_quotes_db.json"
+    seed_texts = [
+        "Seed alpha focus target today.",
+        "Seed bravo clear work plan.",
+        "Seed charlie finish hard section.",
+        "Seed delta avoid noisy tabs.",
+        "Seed echo steady progress counts.",
+        "Seed foxtrot keep momentum high.",
+    ]
+    new_texts = [
+        "Fresh golf pick one task.",
+        "Fresh hotel start ten minutes.",
+        "Fresh india solve before reading.",
+        "Fresh juliet check your errors.",
+        "Fresh kilo drop needless worry.",
+        "Fresh lima close distracting work.",
+    ]
+    initial = {
+        "updated_at": "2026-12-01",
+        "provider": "DeepSeek",
+        "total": {"kk": 0, "ru": 0, "en": len(seed_texts)},
+        "quotes": {
+            "kk": [],
+            "ru": [],
+            "en": [
+                {
+                    "id": text_utils.make_quote_id("en", txt),
+                    "text": txt,
+                    "category": "mantra",
+                    "added_at": "2026-12-01",
+                }
+                for txt in seed_texts
+            ],
+        },
+    }
+    target.write_text(json.dumps(initial, ensure_ascii=False), encoding="utf-8")
+    empty_builtin = tmp_path / "quotes.json"
+    empty_builtin.write_text('{"kk": [], "ru": [], "en": []}', encoding="utf-8")
+
+    def fake_fetcher(api_key, lang, count, existing_texts):
+        if lang == "en":
+            return [{"category": "mantra", "text": txt} for txt in new_texts]
+        return []
+
+    rc = generate_daily_quotes.run_generation(
+        api_key="sk-test-fake",
+        output_path=target,
+        count_per_lang=6,
+        max_quotes_per_lang=8,
+        builtin_file=empty_builtin,
+        legacy_file=tmp_path / "nonexistent.json",
+        fetcher=fake_fetcher,
+    )
+    assert rc == 0
+    saved = json.loads(target.read_text(encoding="utf-8"))
+    en_texts = [entry["text"] for entry in saved["quotes"]["en"]]
+    assert len(en_texts) == 8
+    assert saved["total"]["en"] == 8
+    assert en_texts == (seed_texts + new_texts)[-8:]

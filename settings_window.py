@@ -80,6 +80,7 @@ SCRIPTS_DIR = RESOURCE_DIR
 TASK_NAME = "FocusQuote"
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+ELEVATED_SUBPROCESS_TIMEOUT_SEC = 30
 ENV_KEY_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 
 
@@ -433,12 +434,12 @@ class TaskToggleWorker(QThread):
                 self.completed.emit(actual, "")
                 return
 
-            # Retry with Windows UAC elevation using UTF-16LE -EncodedCommand so paths with spaces are safe
-            fd, err_file_str = tempfile.mkstemp(prefix="focusquote_task_", suffix=".txt")
-            os.close(fd)
-            err_file = Path(err_file_str)
-            try:
-                err_file.unlink(missing_ok=True)
+            # Retry with Windows UAC elevation using a private temp directory and runner script
+            with tempfile.TemporaryDirectory(prefix="focusquote_task_") as tmp_dir:
+                tmp_path = Path(tmp_dir)
+                err_file = tmp_path / "error.txt"
+                runner_ps1 = tmp_path / "run_elevated.ps1"
+
                 ps_params = ""
                 if self._target_enabled:
                     if exe_path:
@@ -458,26 +459,35 @@ class TaskToggleWorker(QThread):
                     "  exit 1\n"
                     "}\n"
                 )
-                inner_b64 = _ps_encoded(inner_ps)
+                runner_ps1.write_text(inner_ps, encoding="utf-8-sig")
 
+                runner_arg = f'-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{runner_ps1}"'
                 outer_ps = (
                     "Start-Process -FilePath 'powershell.exe' "
-                    f"-ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-EncodedCommand','{inner_b64}') "
+                    f"-ArgumentList {_ps_quote(runner_arg)} "
                     "-Verb RunAs -Wait -WindowStyle Hidden"
                 )
-                elevated = subprocess.run(
-                    [
-                        "powershell.exe",
-                        "-NoProfile",
-                        "-WindowStyle",
-                        "Hidden",
-                        "-EncodedCommand",
-                        _ps_encoded(outer_ps),
-                    ],
-                    cwd=str(script_path.parent),
-                    capture_output=True,
-                    creationflags=CREATE_NO_WINDOW,
-                )
+                try:
+                    elevated = subprocess.run(
+                        [
+                            "powershell.exe",
+                            "-NoProfile",
+                            "-WindowStyle",
+                            "Hidden",
+                            "-Command",
+                            outer_ps,
+                        ],
+                        cwd=str(script_path.parent),
+                        capture_output=True,
+                        creationflags=CREATE_NO_WINDOW,
+                        timeout=ELEVATED_SUBPROCESS_TIMEOUT_SEC,
+                    )
+                except subprocess.TimeoutExpired:
+                    self.completed.emit(
+                        is_autostart_enabled(),
+                        tr(self._lang, "autostart_err_timeout"),
+                    )
+                    return
 
                 actual = is_autostart_enabled()
                 if actual == self._target_enabled:
@@ -503,11 +513,6 @@ class TaskToggleWorker(QThread):
                         error_msg = tr(self._lang, "autostart_err_failed")
 
                 self.completed.emit(actual, error_msg)
-            finally:
-                try:
-                    err_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
         except Exception as exc:
             msg = (
                 str(exc).strip().splitlines()[0][:120]
@@ -605,6 +610,7 @@ class SettingsWindow(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self._lang = DEFAULT_LANGUAGE
+        self._ai_mode = True
         self._ai_provider = DEFAULT_AI_PROVIDER
         self._api_key = ""
         self._proxy_url = ""
@@ -1259,6 +1265,7 @@ class SettingsWindow(QWidget):
     def _load_state(self) -> None:
         config = read_env_config()
         self._lang = normalize_language(config["APP_LANGUAGE"])
+        self._ai_mode = parse_bool(config["AI_MODE"], default=True)
         self._ai_provider = normalize_provider(config["AI_PROVIDER"])
         self._api_key = config["AI_API_KEY"]
         self._proxy_url = config["AI_PROXY_URL"]
@@ -1393,7 +1400,7 @@ class SettingsWindow(QWidget):
                 wake_delay_sec=self.wake_delay_spin.value(),
                 app_language=self._lang,
                 allow_harsh_quotes=self.harsh_toggle.isChecked(),
-                ai_mode=True,
+                ai_mode=self._ai_mode,
                 ai_provider=self._ai_provider,
                 ai_proxy_url=self._proxy_url,
             )
@@ -1427,11 +1434,11 @@ class SettingsWindow(QWidget):
 
         api_key = self._api_key
         proxy_url = self._proxy_url
-        ai_mode = True
+        ai_mode = self._ai_mode
         allow_harsh = self.harsh_toggle.isChecked()
 
-        # Instant preview from SQLite when no personal live API key/proxy is configured
-        if not api_key and not proxy_url:
+        # Instant preview from SQLite when offline or no personal live API key/proxy is configured
+        if not ai_mode or (not api_key and not proxy_url):
             store = QuoteStore(DB_FILE, QUOTES_FILE)
             store.import_builtin_quotes()
             record = store.next_quote(self._lang, ai_mode=ai_mode, allow_harsh=allow_harsh)
@@ -1446,7 +1453,7 @@ class SettingsWindow(QWidget):
         self.test_btn.setText(tr(self._lang, "loading_btn"))
         self._preview_worker = focus_popup.QuoteWorker(
             api_key=api_key,
-            use_offline=False,
+            use_offline=not ai_mode,
             lang=self._lang,
             allow_harsh=allow_harsh,
             provider=self._ai_provider,
@@ -1484,7 +1491,7 @@ class SettingsWindow(QWidget):
             initial_quote=quote_text,
             initial_is_ai=is_ai,
             api_key=api_key,
-            use_offline=False,
+            use_offline=not self._ai_mode,
             cooldown_sec=float(self.cooldown_spin.value()),
             on_open_settings=self._focus_from_preview,
             lang=self._lang,
@@ -1493,7 +1500,7 @@ class SettingsWindow(QWidget):
             remote_updated_at=remote_updated_at,
             ai_provider=self._ai_provider,
             proxy_url=proxy_url,
-            ai_mode=True,
+            ai_mode=self._ai_mode,
             store=store or QuoteStore(DB_FILE, QUOTES_FILE),
         )
         self._preview_window.show_with_fade()

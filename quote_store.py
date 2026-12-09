@@ -22,6 +22,15 @@ REMOTE_URLS: tuple[str, ...] = (PRIMARY_REMOTE_URL, FALLBACK_REMOTE_URL)
 DEFAULT_LANG = "ru"
 SUPPORTED_LANGS: tuple[str, ...] = ("kk", "ru", "en")
 DECK_COOLDOWN_KEEP = 10
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+
+
+def _read_bounded_response(resp, max_bytes: int | None = None) -> bytes:
+    limit = MAX_RESPONSE_BYTES if max_bytes is None else max_bytes
+    raw = resp.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"HTTP response exceeded {limit} bytes limit")
+    return raw
 
 
 @dataclasses.dataclass(slots=True)
@@ -188,7 +197,7 @@ class QuoteStore:
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     if getattr(resp, "status", 200) != 200:
                         continue
-                    data = json.loads(resp.read().decode("utf-8"))
+                    data = json.loads(_read_bounded_response(resp).decode("utf-8"))
                     if isinstance(data, dict) and isinstance(data.get("quotes"), dict):
                         return data
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError, ValueError):

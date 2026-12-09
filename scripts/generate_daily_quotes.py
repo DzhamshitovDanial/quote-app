@@ -32,6 +32,7 @@ BUILTIN_QUOTES_FILE = ROOT_DIR / "quotes.json"
 
 LANGUAGES: tuple[str, ...] = ("kk", "ru", "en")
 MIN_NEW_QUOTES_PER_LANG = 5
+MAX_QUOTES_PER_LANG = 1000
 MAX_EXISTING_EXAMPLES = 40
 REQUEST_TIMEOUT_SEC = 60
 
@@ -366,6 +367,7 @@ def run_generation(
     api_key: str,
     output_path: Path = DEFAULT_OUTPUT_FILE,
     count_per_lang: int = 30,
+    max_quotes_per_lang: int = MAX_QUOTES_PER_LANG,
     builtin_file: Path = BUILTIN_QUOTES_FILE,
     legacy_file: Path = LEGACY_DAILY_FILE,
     fetcher=call_deepseek,
@@ -405,6 +407,8 @@ def run_generation(
                 )
                 continue
             updated[lang].extend(new_entries)
+            if max_quotes_per_lang > 0 and len(updated[lang]) > max_quotes_per_lang:
+                updated[lang] = updated[lang][-max_quotes_per_lang:]
             added_counts[lang] = len(new_entries)
             success_langs += 1
             print(f"[{lang}] Added {len(new_entries)} new quotes (total: {len(updated[lang])}).")
@@ -420,6 +424,11 @@ def run_generation(
             file=sys.stderr,
         )
         return 1
+
+    if max_quotes_per_lang > 0:
+        for lang in LANGUAGES:
+            if len(updated[lang]) > max_quotes_per_lang:
+                updated[lang] = updated[lang][-max_quotes_per_lang:]
 
     payload = {
         "updated_at": today_str,

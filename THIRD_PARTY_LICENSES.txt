@@ -1,0 +1,44 @@
+FocusQuote — Third-Party Licenses & Notices
+==============================================
+
+FocusQuote itself is distributed under the GNU General Public License v3.0 or
+later (GPL-3.0-or-later); see LICENSE for the full license text.
+
+In accordance with GNU GPLv3, the complete corresponding source code for
+FocusQuote is available at:
+  https://github.com/DzhamshitovDanial/quote-app
+
+The standalone Windows release bundles the following third-party components:
+
+1. Python (CPython)
+   - License: Python Software Foundation License Version 2 (PSF-2.0)
+   - Website: https://www.python.org/
+
+2. PyQt6 & PyQt6-sip
+   - License: GNU General Public License v3.0 (GPL-3.0)
+   - Copyright: Riverbank Computing Limited
+   - Website: https://www.riverbankcomputing.com/software/pyqt/
+
+3. Qt 6 (PyQt6-Qt6)
+   - License: GNU Lesser General Public License v3.0 (LGPL-3.0) / GNU GPLv3
+     (bundled and redistributed under GPLv3 via PyQt6)
+   - Copyright: The Qt Company Ltd.
+   - Website: https://www.qt.io/
+
+4. python-dotenv
+   - License: BSD 3-Clause License
+   - Website: https://github.com/theskumar/python-dotenv
+
+5. OpenSSL (bundled via CPython _ssl / libssl / libcrypto)
+   - License: Apache License 2.0
+   - Website: https://www.openssl.org/
+
+6. SQLite (bundled via CPython _sqlite3 / sqlite3.dll)
+   - License: Public Domain
+   - Website: https://www.sqlite.org/
+
+7. Standard CPython Windows Runtime Libraries (zlib, bzip2, liblzma, libffi, Expat)
+   - Licenses: Permissive open-source licenses (zlib / bzip2 BSD-style / 0BSD / MIT)
+
+8. Microsoft Visual C++ Redistributable Runtime DLLs (VCRUNTIME140*.dll, MSVCP140*.dll)
+   - License: Microsoft Visual Studio Redistributable License

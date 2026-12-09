@@ -47,9 +47,10 @@ The output is written to `dist\FocusQuote\FocusQuote.exe`.
 ## PowerShell script encoding
 
 The helper scripts (`install_task.ps1`, `uninstall_task.ps1`,
-`create_shortcut.ps1`) contain Cyrillic text and **must be saved as UTF-8 with
-BOM**. Windows PowerShell 5.1 otherwise misreads them and fails to parse. CI
-verifies that all scripts parse correctly.
+`create_shortcut.ps1`) are written in pure ASCII and **must be saved as UTF-8
+with BOM** so Windows PowerShell 5.1 always reads them reliably across all
+system locales. CI and tests verify that all scripts parse cleanly and retain
+their UTF-8 BOM.
 
 ## Code style
 
@@ -65,4 +66,4 @@ verifies that all scripts parse correctly.
 4. Open a pull request describing the change and linking any related issue.
 
 By contributing you agree that your contributions are licensed under the
-[MIT License](LICENSE).
+[GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE).

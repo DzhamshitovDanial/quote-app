@@ -225,8 +225,9 @@ class _FakeResp:
     def __init__(self, body: str) -> None:
         self._body = body
 
-    def read(self) -> bytes:
-        return self._body.encode("utf-8")
+    def read(self, amt: int = -1) -> bytes:
+        data = self._body.encode("utf-8")
+        return data if amt is None or amt < 0 else data[:amt]
 
     def __enter__(self):
         return self
@@ -321,6 +322,40 @@ def test_fetch_ai_quote_returns_none_on_malformed_json(monkeypatch):
         focus_popup.urllib.request,
         "urlopen",
         lambda *args, **kwargs: _FakeResp("{not valid json"),
+    )
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
+
+
+@pytest.mark.parametrize(
+    "bad_proxy_url",
+    [
+        "http://proxy.example.com/v1",
+        "file:///C:/Windows/win.ini",
+        "ftp://example.com/api",
+        "javascript:alert(1)",
+        "https://",
+    ],
+)
+def test_fetch_ai_quote_rejects_non_https_proxy_url(monkeypatch, bad_proxy_url):
+    called = False
+
+    def fake_urlopen(*args, **kwargs):
+        nonlocal called
+        called = True
+        raise AssertionError("urlopen must not be called for non-HTTPS proxy URLs")
+
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en", proxy_url=bad_proxy_url) is None
+    assert called is False
+
+
+def test_fetch_ai_quote_rejects_oversized_response(monkeypatch):
+    monkeypatch.setattr(focus_popup, "MAX_RESPONSE_BYTES", 64)
+    oversized = json.dumps({"choices": [{"message": {"content": "Start one concrete task." + ("x" * 100)}}]})
+    monkeypatch.setattr(
+        focus_popup.urllib.request,
+        "urlopen",
+        lambda *args, **kwargs: _FakeResp(oversized),
     )
     assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
 

@@ -4,7 +4,7 @@
 [![Release](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/release.yml/badge.svg)](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/release.yml)
 [![Daily AI Quotes](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/daily_quotes.yml/badge.svg)](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/daily_quotes.yml)
 [![Latest Release](https://img.shields.io/github/v/release/DzhamshitovDanial/quote-app)](https://github.com/DzhamshitovDanial/quote-app/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Platform: Windows 10 & 11](https://img.shields.io/badge/platform-Windows%2010%20%26%2011-0078D6.svg)](#)
 
@@ -158,4 +158,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE) (due to bundling PyQt6). See [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for third-party component license notices.

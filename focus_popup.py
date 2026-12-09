@@ -6,6 +6,7 @@ import argparse
 import ctypes
 import html
 import json
+import logging
 import math
 import os
 import random
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from datetime import datetime
@@ -135,6 +137,9 @@ AI_PROVIDERS: dict[str, tuple[str, str, str]] = {
 AI_API_URL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][1]
 AI_MODEL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][2]
 API_TIMEOUT_SEC = 5.0
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+
+_logger = logging.getLogger(__name__)
 
 ERROR_ALREADY_EXISTS = 183
 MUTEX_NAME = "Local\\FocusQuoteSingleInstanceMutex"
@@ -473,17 +478,39 @@ def clean_ai_quote(raw_text: str) -> str | None:
     return text
 
 
+def validate_https_url(url: str) -> str | None:
+    """Return stripped URL only when it is a valid https:// URL with a non-empty host."""
+    if not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if not cleaned or any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(cleaned)
+    except ValueError:
+        return None
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return None
+    return cleaned
+
+
 def _post_json(
     url: str,
     headers: dict[str, str],
     payload: dict[str, object],
     timeout: float = API_TIMEOUT_SEC,
 ) -> object:
-    """Send a UTF-8 JSON POST request via urllib and decode the JSON response."""
+    """Send a UTF-8 JSON POST request via urllib and decode the bounded JSON response."""
+    validated_url = validate_https_url(url)
+    if validated_url is None:
+        raise ValueError("Only https:// URLs are allowed")
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=body, method="POST", headers=headers)
+    req = urllib.request.Request(validated_url, data=body, method="POST", headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        raw = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError(f"HTTP response exceeded {MAX_RESPONSE_BYTES} bytes limit")
+        return json.loads(raw.decode("utf-8"))
 
 
 def _request_ai_quote(
@@ -502,10 +529,18 @@ def _request_ai_quote(
     if clean_key and not clean_key.isascii():
         return None
 
+    validated_proxy = ""
+    if clean_proxy:
+        checked_proxy = validate_https_url(clean_proxy)
+        if checked_proxy is None:
+            _logger.warning("Ignoring non-HTTPS or malformed AI_PROXY_URL: %r", clean_proxy)
+            return None
+        validated_proxy = checked_proxy
+
     code = normalize_language(lang)
     provider_code = normalize_provider(provider)
     _, default_url, model_name = AI_PROVIDERS[provider_code]
-    target_url = clean_proxy or default_url
+    target_url = validated_proxy or default_url
 
     system_prompt = SYSTEM_PROMPTS.get(code, SYSTEM_PROMPTS[DEFAULT_LANGUAGE])
     category, user_prompt = pick_user_prompt_with_category(

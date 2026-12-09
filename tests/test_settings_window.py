@@ -354,3 +354,70 @@ def test_settings_window_manual_sync_updates_stats(qtbot, tmp_path, monkeypatch)
     assert win.toast_label.text() == "+7"
 
     win.close()
+
+
+@pytest.mark.gui
+def test_settings_window_save_preserves_ai_mode_false(qtbot, tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text("AI_MODE=false\nAPP_LANGUAGE=ru\n", encoding="utf-8")
+    db_file = tmp_path / "focusquote.db"
+    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
+    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+
+    win = settings_window.SettingsWindow()
+    qtbot.addWidget(win)
+    win.show()
+
+    assert win._ai_mode is False
+    win._on_save_clicked()
+    saved = settings_window.read_env_config()
+    assert saved["AI_MODE"] == "false"
+
+    win.close()
+
+
+def test_task_toggle_worker_uac_fallback_no_encoded_command_and_timeout(tmp_path, monkeypatch):
+    script_file = tmp_path / "install_task.ps1"
+    script_file.write_text("# stub\n", encoding="utf-8")
+    monkeypatch.setattr(settings_window, "SCRIPTS_DIR", tmp_path)
+    monkeypatch.setattr(settings_window, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+
+    calls: list[dict[str, object]] = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append({"cmd": cmd, "kwargs": kwargs})
+        return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(settings_window.subprocess, "run", fake_run)
+    worker = settings_window.TaskToggleWorker(True, lang="en")
+    results: list[tuple[bool, str]] = []
+    worker.completed.connect(lambda enabled, err: results.append((enabled, err)))
+    worker.run()
+
+    assert len(calls) == 2
+    elevated_cmd = calls[1]["cmd"]
+    elevated_kwargs = calls[1]["kwargs"]
+    assert "-EncodedCommand" not in elevated_cmd
+    assert elevated_kwargs["timeout"] == settings_window.ELEVATED_SUBPROCESS_TIMEOUT_SEC
+    assert results == [(False, "Failed to update autostart")]
+
+    # TimeoutExpired on the elevated call must emit localized timeout error cleanly
+    calls.clear()
+    results.clear()
+
+    def fake_run_timeout(cmd, **kwargs):
+        calls.append({"cmd": cmd, "kwargs": kwargs})
+        if len(calls) == 2:
+            raise settings_window.subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs["timeout"])
+        return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
+
+    monkeypatch.setattr(settings_window.subprocess, "run", fake_run_timeout)
+    worker2 = settings_window.TaskToggleWorker(True, lang="en")
+    worker2.completed.connect(lambda enabled, err: results.append((enabled, err)))
+    worker2.run()
+
+    assert len(calls) == 2
+    assert results == [(False, "Operation timed out")]
