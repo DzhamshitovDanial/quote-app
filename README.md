@@ -42,7 +42,7 @@ Appears centered on your active monitor on sign-in, unlock, or wake — delivers
 
 - **0 MB Background Footprint** — No tray icon or resident daemon. Windows Task Scheduler launches FocusQuote only when needed, and the process terminates completely as soon as you press `Back to work [Esc]`.
 - **Wakes With Your PC** — Triggers on user sign-in (`AtLogOn`), screen unlock (`SessionUnlock`), Modern Standby `S0` wake (`Kernel-Power` Event IDs `507` & `107`), and classic `S3` sleep/hibernate resume (`Power-Troubleshooter` Event ID `1`), including on battery.
-- **Offline-First + Free Daily Quotes** — Ships with **300 built-in prompts** stored in local SQLite (`focusquote.db`) using **deck-of-cards non-repeating selection**, and optionally syncs fresh daily lines from a shared library with no API key or account required.
+- **Offline-First + Free Daily Quotes** — Ships with **built-in prompts** stored in local SQLite (`focusquote.db`) using **deck-of-cards non-repeating selection**, and optionally syncs fresh daily lines from a shared library with no API key or account required.
 - **Three Built-In Languages (`en`, `ru`, `kk`)** — Switch between **English**, **Русский**, and **Қазақша** directly in Settings; both the UI and active quote pool update immediately.
 - **Anti-Autopilot Cooldown & Blunt Mode** — Configurable dismissal countdown (`COOLDOWN_SEC`, default `3 s`) with a progress bar prevents reflexively closing the card, while **Blunt quotes** lets you toggle sharp, direct nudges.
 - **Dark-Minimalist Native UI** — Frameless `480 px` rounded card with smooth fade-in, cursor-aware multi-monitor centering, click-and-drag repositioning, and optional custom rounded stickers.
@@ -173,7 +173,7 @@ quote-app/
 ├── quote_store.py              # SQLite storage, deck-of-cards selection & remote sync
 ├── i18n.py                     # Localization strings (kk, ru, en)
 ├── text_utils.py               # Text normalization, deduplication & validation helpers
-├── quotes.json                 # 300 built-in offline prompts (100 per language)
+├── quotes.json                 # built-in offline prompts 
 ├── focusquote/                 # Core application package
 │   ├── paths.py                # Path resolution (%LOCALAPPDATA% fallback) & .env persistence
 │   ├── win_platform.py         # Win32 mutex, Task Scheduler XML checks & UAC worker
