@@ -3,8 +3,8 @@
   "provider": "DeepSeek",
   "total": {
     "kk": 53,
-    "ru": 67,
-    "en": 70
+    "ru": 86,
+    "en": 99
   },
   "quotes": {
     "kk": [
@@ -729,6 +729,120 @@
         "text": "Прекрати тупить и разбери первую часть по шагам.",
         "category": "harsh",
         "added_at": "2026-12-09"
+      },
+      {
+        "id": "8206745ade53",
+        "text": "Какую одну задачу стоит закрыть прямо сейчас, без отвлечений?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "66c591fc86fa",
+        "text": "С чего начнёшь, чтобы через двадцать минут был виден результат?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "4fbfae1b4ef3",
+        "text": "Что важнее всего доделать, прежде чем браться за новое?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "5532dbf967ce",
+        "text": "Какое дело ты откладываешь, хотя оно решает больше остальных?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "1e1df407c7e5",
+        "text": "Какой шаг приблизит тебя к цели сильнее всего за этот час?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "265446710e1c",
+        "text": "Что можно сделать прямо сейчас, чтобы день не прошёл впустую?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "0081fd0111a5",
+        "text": "Где твоё внимание принесёт больше пользы, чем привычные мелочи?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "5e4acab6722b",
+        "text": "Что ты закончишь полностью, а не бросишь на середине?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "0be3426804b1",
+        "text": "Один фокус, одно дело, до конца.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "c397f40aeaa4",
+        "text": "Спокойно, собранно, без лишнего шума.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "0e24dca9ebcd",
+        "text": "Делай сейчас, разбирайся потом.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "f6af6cbe42ed",
+        "text": "Проговори тему вслух без подсказок, потом сверь с конспектом и подчеркни провалы.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "5b0643f91421",
+        "text": "Попробуй решить задачу до разбора теории: ошибки покажут, что именно учить.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "b3695ebb030a",
+        "text": "Воспроизведи структуру темы на пустом листе, не подглядывая в записи.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "6683a9a59de6",
+        "text": "Перед чтением сформулируй вопросы к тексту — так материал оставит более глубокий след.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "549ef2206a97",
+        "text": "Ты управляешь только своими действиями, а не чужими оценками и итогом.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "b409c454dfc6",
+        "text": "Не всё заслуживает твоей реакции: часть шума можно спокойно пропустить.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "e503a77ee5f6",
+        "text": "Убери отмазки и сделай хотя бы минимум, а не рассуждай.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "2580ef617b0f",
+        "text": "Хватит мять задачу — возьми и сделай первую часть.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
       }
     ],
     "en": [
@@ -1149,6 +1263,180 @@
       {
         "id": "705ec5b8bc8a",
         "text": "Nothing changes until you stop waiting and make the first move.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "06646eb422d4",
+        "text": "Which task would you want finished if today ended in two hours?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "03e0022328f6",
+        "text": "What is the one thing that, done now, removes tomorrow's stress?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "e16a4c8698f5",
+        "text": "Which open loop can you close in the next twenty minutes?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "01f72fe1955e",
+        "text": "What would you start if you trusted yourself to finish it?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "0d30705ef922",
+        "text": "Which task are you treating as huge that is really three small steps?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "74acbff4d5ac",
+        "text": "What is the smallest useful thing you can do right now?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "2b7ce3f6af93",
+        "text": "Which commitment did you make that you are quietly postponing?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "8022f5d62ee4",
+        "text": "What deserves your best hour, and are you giving it that?",
+        "category": "question",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "e1f5aa61aaee",
+        "text": "Start small, start now, stay steady.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "03b8cc0c75b7",
+        "text": "Settle in and do the actual work.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "bbd10be6e2f0",
+        "text": "One task, full attention, no detours.",
+        "category": "mantra",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "09497bcd1058",
+        "text": "Close the book after each section and restate the main claim aloud before moving on.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "a4e822621da7",
+        "text": "Work a practice problem cold first, then read the chapter to find out what you missed.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "0b23a632d926",
+        "text": "Review your errors and categorize them by cause, because repeated mistake types reveal your real gaps.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "23db82f80368",
+        "text": "Explain the idea to an imaginary beginner and stop wherever your explanation turns vague or hand-wavy.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "00ec0fe4d822",
+        "text": "Space your self-tests across days instead of rereading, since recall under difficulty is what builds memory.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "506c02966727",
+        "text": "Mix problem types within one session so you must decide which method applies rather than following a routine.",
+        "category": "study",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "5738eab2d076",
+        "text": "Focus only on what your hands can actually do, and let the rest stay outside your worry.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "6a397ad0c3d4",
+        "text": "Treat difficulty as the normal price of anything worth doing, then proceed without complaint.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "632722676bf9",
+        "text": "You control your effort and your choices, nothing more, so spend your energy there.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "293341734265",
+        "text": "Rehearsing disaster in your head does not prepare you; it just exhausts you before you start.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "74ea13c1abc8",
+        "text": "Accept the situation as it is right now, and work from reality instead of resenting it.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "604120dac060",
+        "text": "Hours spent cannot be recovered, but this next one is entirely yours to direct.",
+        "category": "stoic",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "051efd348830",
+        "text": "The excuse feels good for a minute, then you're still behind.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "96f67fa09180",
+        "text": "You are not stuck; you are avoiding. Those are different problems.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "12cf120a8cd1",
+        "text": "Feelings are not facts, and tired is not the same as unable.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "ab0a00fd21c9",
+        "text": "Nobody is coming to rescue this task from you. Pick it up.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "96c9fab91317",
+        "text": "Planning it again is not progress. Doing it is progress.",
+        "category": "harsh",
+        "added_at": "2026-12-09"
+      },
+      {
+        "id": "bb04161208c1",
+        "text": "You have sat here long enough. Move something real forward.",
         "category": "harsh",
         "added_at": "2026-12-09"
       }
