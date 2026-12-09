@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 
 import pytest
 
@@ -218,17 +219,110 @@ def test_get_quote_uses_ai_when_available(monkeypatch):
     assert (text, is_ai) == ("AI QUOTE", True)
 
 
+class _FakeResp:
+    status = 200
+
+    def __init__(self, body: str) -> None:
+        self._body = body
+
+    def read(self) -> bytes:
+        return self._body.encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
 def test_fetch_ai_quote_rejects_non_ascii_key(monkeypatch):
     called = False
 
-    def fake_post(*args, **kwargs):
+    def fake_urlopen(*args, **kwargs):
         nonlocal called
         called = True
-        raise AssertionError("requests.post should not be called for non-ASCII keys")
+        raise AssertionError("urlopen should not be called for non-ASCII keys")
 
-    monkeypatch.setattr(focus_popup.requests, "post", fake_post)
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-ключ") is None
     assert called is False
+
+
+def test_request_ai_quote_sends_utf8_json_with_headers_and_timeout(monkeypatch):
+    captured: dict[str, object] = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["method"] = req.get_method()
+        captured["headers"] = {k.lower(): v for k, v in req.header_items()}
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return _FakeResp(
+            json.dumps(
+                {"choices": [{"message": {"content": '"Закрой ленту и начни задачу."'}}]},
+                ensure_ascii=False,
+            )
+        )
+
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    result = focus_popup._request_ai_quote(
+        api_key="sk-test",
+        lang="ru",
+        allow_harsh=False,
+        provider="deepseek",
+    )
+
+    assert result is not None
+    quote_text, category = result
+    assert quote_text == "Закрой ленту и начни задачу."
+    assert category in text_utils.VALID_CATEGORIES
+    assert captured["url"] == focus_popup.AI_PROVIDERS["deepseek"][1]
+    assert captured["method"] == "POST"
+    assert captured["timeout"] == 5.0
+    headers = captured["headers"]
+    assert headers["content-type"] == "application/json"
+    assert headers["authorization"] == "Bearer sk-test"
+    assert headers["user-agent"] == "FocusQuote-Client/1.0"
+    assert captured["body"]["model"] == focus_popup.AI_PROVIDERS["deepseek"][2]
+
+
+def test_fetch_ai_quote_returns_none_on_http_error(monkeypatch):
+    def fake_urlopen(*args, **kwargs):
+        raise urllib.error.HTTPError(
+            "https://api.deepseek.com/chat/completions",
+            500,
+            "Internal Server Error",
+            {},
+            None,
+        )
+
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
+
+
+def test_fetch_ai_quote_returns_none_on_url_error(monkeypatch):
+    def fake_urlopen(*args, **kwargs):
+        raise urllib.error.URLError("offline")
+
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
+
+
+def test_fetch_ai_quote_returns_none_on_timeout_error(monkeypatch):
+    def fake_urlopen(*args, **kwargs):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
+
+
+def test_fetch_ai_quote_returns_none_on_malformed_json(monkeypatch):
+    monkeypatch.setattr(
+        focus_popup.urllib.request,
+        "urlopen",
+        lambda *args, **kwargs: _FakeResp("{not valid json"),
+    )
+    assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
 
 
 # --------------------------------------------------------------------------- #

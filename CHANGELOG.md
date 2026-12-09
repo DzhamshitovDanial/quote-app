@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Replaced `requests` with standard-library `urllib.request` (`_post_json`) in
+  `focus_popup.py` and removed `requests` from `requirements.txt` and
+  `pyproject.toml`.
+- Changed the AI API request timeout from `(2.5, 4.0)` tuple to a unified `5.0`s
+  float timeout (`API_TIMEOUT_SEC = 5.0`).
+- Optimized `focusquote.spec`: expanded `excludes` (unused `PyQt6` submodules,
+  `unittest`, `pydoc`, `pdb`, `doctest`) and filtered unused Qt6 DLLs
+  (`opengl32sw.dll`, `Qt6Pdf.dll`, `Qt6Network.dll`, `Qt6Svg.dll`, etc.),
+  unused plugins, and `.qm` translation catalogs; reduced `dist\FocusQuote`
+  from ~100 MB (91.10 MB with `excludes` only) to **56.77 MB** uncompressed
+  without UPX (removing `opengl32sw.dll` should be verified on GPU-less VMs
+  before release).
+
+### Fixed
+
+- Restored `docs/index.html` with the FocusQuote landing page (replacing an
+  erroneously committed quiz file) and updated its EN/RU copy for v1.1.0 without
+  technical jargon.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

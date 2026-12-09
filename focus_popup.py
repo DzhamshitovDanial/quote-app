@@ -13,11 +13,12 @@ import re
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-import requests
 from dotenv import load_dotenv
 from PyQt6.QtCore import (
     QEasingCurve,
@@ -133,7 +134,7 @@ AI_PROVIDERS: dict[str, tuple[str, str, str]] = {
 }
 AI_API_URL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][1]
 AI_MODEL = AI_PROVIDERS[DEFAULT_AI_PROVIDER][2]
-API_TIMEOUT_SEC = 4.0
+API_TIMEOUT_SEC = 5.0
 
 ERROR_ALREADY_EXISTS = 183
 MUTEX_NAME = "Local\\FocusQuoteSingleInstanceMutex"
@@ -472,6 +473,19 @@ def clean_ai_quote(raw_text: str) -> str | None:
     return text
 
 
+def _post_json(
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, object],
+    timeout: float = API_TIMEOUT_SEC,
+) -> object:
+    """Send a UTF-8 JSON POST request via urllib and decode the JSON response."""
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST", headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def _request_ai_quote(
     api_key: str,
     lang: str = DEFAULT_LANGUAGE,
@@ -500,7 +514,10 @@ def _request_ai_quote(
         allow_harsh=allow_harsh,
     )
 
-    headers: dict[str, str] = {"Content-Type": "application/json"}
+    headers: dict[str, str] = {
+        "Content-Type": "application/json",
+        "User-Agent": "FocusQuote-Client/1.0",
+    }
     if clean_key:
         headers["Authorization"] = f"Bearer {clean_key}"
 
@@ -515,15 +532,7 @@ def _request_ai_quote(
     }
 
     try:
-        response = requests.post(
-            target_url,
-            headers=headers,
-            json=payload,
-            timeout=(2.5, API_TIMEOUT_SEC),
-        )
-        if response.status_code != 200:
-            return None
-        data = response.json()
+        data = _post_json(target_url, headers=headers, payload=payload, timeout=API_TIMEOUT_SEC)
         content = data["choices"][0]["message"]["content"]
         if not isinstance(content, str):
             return None
@@ -531,7 +540,7 @@ def _request_ai_quote(
         if not cleaned or not text_utils.validate_quote(cleaned, code):
             return None
         return cleaned, category
-    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError):
         return None
 
 
@@ -543,7 +552,7 @@ def fetch_ai_quote(
     proxy_url: str = "",
     recent_quotes: list[str] | None = None,
 ) -> str | None:
-    """Fetch a single quote from the AI API with a 4.0s timeout."""
+    """Fetch a single quote from the AI API with a 5.0s timeout."""
     result = _request_ai_quote(
         api_key=api_key,
         lang=lang,
