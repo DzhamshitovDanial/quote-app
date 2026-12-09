@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +13,14 @@ import focus_popup
 import i18n
 import quote_store
 import text_utils
+from focusquote import ai_client, paths
+
+
+def test_paths_resolve_to_repo_root():
+    expected_root = Path(__file__).resolve().parent.parent
+    assert paths.BASE_DIR == expected_root
+    assert paths.QUOTES_FILE.is_file()
+    assert (paths.SCRIPTS_DIR / "install_task.ps1").is_file()
 
 
 # --------------------------------------------------------------------------- #
@@ -161,13 +170,13 @@ def test_load_local_quotes_returns_100_for_each_language(lang):
 def test_load_local_quotes_supports_legacy_list_format(tmp_path, monkeypatch):
     legacy = tmp_path / "quotes.json"
     legacy.write_text('["One", "Two"]', encoding="utf-8")
-    monkeypatch.setattr(focus_popup, "QUOTES_FILE", legacy)
+    monkeypatch.setattr(paths, "QUOTES_FILE", legacy)
     assert focus_popup.load_local_quotes("kk") == ["One", "Two"]
 
 
 def test_get_offline_quote_avoids_immediate_repeat(tmp_path, monkeypatch):
     state_file = tmp_path / "last_quote.txt"
-    monkeypatch.setattr(focus_popup, "LAST_QUOTE_FILE", state_file)
+    monkeypatch.setattr(paths, "LAST_QUOTE_FILE", state_file)
 
     first = focus_popup.get_offline_quote("kk")
     second = focus_popup.get_offline_quote("kk")
@@ -178,7 +187,7 @@ def test_get_offline_quote_avoids_immediate_repeat(tmp_path, monkeypatch):
 def test_get_offline_quote_handles_corrupt_state(tmp_path, monkeypatch):
     state_file = tmp_path / "last_quote.txt"
     state_file.write_text("not-an-int", encoding="utf-8")
-    monkeypatch.setattr(focus_popup, "LAST_QUOTE_FILE", state_file)
+    monkeypatch.setattr(paths, "LAST_QUOTE_FILE", state_file)
 
     quote = focus_popup.get_offline_quote("en")
     assert isinstance(quote, str) and quote
@@ -194,27 +203,27 @@ def test_pick_user_prompt_excludes_harsh_when_disabled(monkeypatch):
         seen_prompts.extend(p for _, p in items)
         return [items[0]]
 
-    monkeypatch.setattr(focus_popup.random, "choices", fake_choices)
+    monkeypatch.setattr(ai_client.random, "choices", fake_choices)
     focus_popup.pick_user_prompt(lang="ru", allow_harsh=False)
     assert len(seen_prompts) == 4
     assert all("пинок" not in p for p in seen_prompts)
 
 
 def test_get_quote_offline_returns_local(monkeypatch):
-    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda **kwargs: "LOCAL")
+    monkeypatch.setattr(ai_client, "get_offline_quote", lambda **kwargs: "LOCAL")
     text, is_ai = focus_popup.get_quote(api_key="", use_offline=True, lang="kk")
     assert (text, is_ai) == ("LOCAL", False)
 
 
 def test_get_quote_falls_back_when_api_fails(monkeypatch):
-    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key, **kwargs: None)
-    monkeypatch.setattr(focus_popup, "get_offline_quote", lambda **kwargs: "LOCAL")
+    monkeypatch.setattr(ai_client, "fetch_ai_quote", lambda key, **kwargs: None)
+    monkeypatch.setattr(ai_client, "get_offline_quote", lambda **kwargs: "LOCAL")
     text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False, lang="en")
     assert (text, is_ai) == ("LOCAL", False)
 
 
 def test_get_quote_uses_ai_when_available(monkeypatch):
-    monkeypatch.setattr(focus_popup, "fetch_ai_quote", lambda key, **kwargs: "AI QUOTE")
+    monkeypatch.setattr(ai_client, "fetch_ai_quote", lambda key, **kwargs: "AI QUOTE")
     text, is_ai = focus_popup.get_quote(api_key="sk-test", use_offline=False, lang="kk")
     assert (text, is_ai) == ("AI QUOTE", True)
 
@@ -244,7 +253,7 @@ def test_fetch_ai_quote_rejects_non_ascii_key(monkeypatch):
         called = True
         raise AssertionError("urlopen should not be called for non-ASCII keys")
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-ключ") is None
     assert called is False
 
@@ -265,7 +274,7 @@ def test_request_ai_quote_sends_utf8_json_with_headers_and_timeout(monkeypatch):
             )
         )
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     result = focus_popup._request_ai_quote(
         api_key="sk-test",
         lang="ru",
@@ -297,7 +306,7 @@ def test_fetch_ai_quote_returns_none_on_http_error(monkeypatch):
             None,
         )
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
 
 
@@ -305,7 +314,7 @@ def test_fetch_ai_quote_returns_none_on_url_error(monkeypatch):
     def fake_urlopen(*args, **kwargs):
         raise urllib.error.URLError("offline")
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
 
 
@@ -313,13 +322,13 @@ def test_fetch_ai_quote_returns_none_on_timeout_error(monkeypatch):
     def fake_urlopen(*args, **kwargs):
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-test", lang="en") is None
 
 
 def test_fetch_ai_quote_returns_none_on_malformed_json(monkeypatch):
     monkeypatch.setattr(
-        focus_popup.urllib.request,
+        ai_client.urllib.request,
         "urlopen",
         lambda *args, **kwargs: _FakeResp("{not valid json"),
     )
@@ -344,16 +353,16 @@ def test_fetch_ai_quote_rejects_non_https_proxy_url(monkeypatch, bad_proxy_url):
         called = True
         raise AssertionError("urlopen must not be called for non-HTTPS proxy URLs")
 
-    monkeypatch.setattr(focus_popup.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
     assert focus_popup.fetch_ai_quote("sk-test", lang="en", proxy_url=bad_proxy_url) is None
     assert called is False
 
 
 def test_fetch_ai_quote_rejects_oversized_response(monkeypatch):
-    monkeypatch.setattr(focus_popup, "MAX_RESPONSE_BYTES", 64)
+    monkeypatch.setattr(ai_client, "MAX_RESPONSE_BYTES", 64)
     oversized = json.dumps({"choices": [{"message": {"content": "Start one concrete task." + ("x" * 100)}}]})
     monkeypatch.setattr(
-        focus_popup.urllib.request,
+        ai_client.urllib.request,
         "urlopen",
         lambda *args, **kwargs: _FakeResp(oversized),
     )

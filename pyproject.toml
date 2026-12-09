@@ -49,6 +49,7 @@ Changelog = "https://github.com/DzhamshitovDanial/quote-app/blob/main/CHANGELOG.
 focusquote = "focus_popup:main"
 
 [tool.setuptools]
+packages = ["focusquote"]
 py-modules = ["focus_popup", "settings_window", "i18n", "quote_store", "text_utils"]
 
 [tool.setuptools.package-data]

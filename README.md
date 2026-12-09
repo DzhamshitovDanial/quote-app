@@ -141,8 +141,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF
 
 ## Project Structure
 
-- `focus_popup.py` — main focus card UI, CLI entry point (`--settings`, `--offline`, `--no-delay`, `--version`), and single-instance mutex handling
-- `settings_window.py` — frameless Settings window, Task Scheduler XML verification, `.env` persistence, and sticker picker
+- `focus_popup.py` — CLI entry point (`--settings`, `--offline`, `--no-delay`, `--version`) and compatibility exports
+- `settings_window.py` — compatibility re-export module for the Settings UI and Task Scheduler helpers
+- `focusquote/` — internal application package:
+  - `paths.py` — path resolution (`%LOCALAPPDATA%\FocusQuote` fallback), provider config, and `.env` persistence
+  - `win_platform.py` — single-instance Windows mutex, Task Scheduler XML verification, and UAC autostart worker
+  - `ai_client.py` — HTTPS-validated LLM requests, response size guards, prompts, and offline fallback
+  - `styles.py` — QSS stylesheets and visual theme constants
+  - `ui_helpers.py` — shared frameless draggable card base class, gear icon, and rounded sticker loader
+  - `card_window.py` — main FocusCard PyQt6 widget and background sync worker
+  - `settings_ui.py` — frameless SettingsWindow PyQt6 widget and toggle controls
 - `quote_store.py` — SQLite storage (`focusquote.db`), deck-of-cards non-repeating selection, and shared library sync
 - `i18n.py` — UI localization strings for `kk`, `ru`, and `en`
 - `text_utils.py` — text normalization, deduplication, and quote validation helpers

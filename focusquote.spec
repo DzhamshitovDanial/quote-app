@@ -24,9 +24,17 @@ datas = [
     (str(ROOT / "create_shortcut.ps1"), "."),
 ]
 
-# settings_window is imported lazily inside functions, so make sure it is
-# discovered by the analysis phase without pulling unused Qt submodules.
+# focusquote.settings_ui / settings_window are imported lazily inside functions,
+# so make sure all focusquote submodules are discovered by PyInstaller.
 hiddenimports = [
+    "focusquote",
+    "focusquote.paths",
+    "focusquote.win_platform",
+    "focusquote.ai_client",
+    "focusquote.styles",
+    "focusquote.ui_helpers",
+    "focusquote.card_window",
+    "focusquote.settings_ui",
     "settings_window",
     "i18n",
     "quote_store",

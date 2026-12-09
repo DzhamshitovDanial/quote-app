@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import QFileDialog
 
 import quote_store
 import settings_window
+from focusquote import paths, win_platform
 
 
 # --------------------------------------------------------------------------- #
@@ -44,7 +45,7 @@ def test_parse_int_clamped(raw, default, expected):
 def test_save_and_read_env_config_preserves_comments_and_sanitizes(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     env_file.write_text("# Keep this comment\nCUSTOM_KEY=keep_me\nCOOLDOWN_SEC=1\n", encoding="utf-8")
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
 
     settings_window.save_env_config(
         "sk-abc\r\nFAKE=1",
@@ -85,7 +86,7 @@ def test_read_env_config_deepseek_key_fallback_and_unknown_language(tmp_path, mo
         "APP_LANGUAGE=de\nALLOW_HARSH_QUOTES=1\nDEEPSEEK_API_KEY=sk-legacy-ds\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
 
     cfg = settings_window.read_env_config()
     assert cfg["APP_LANGUAGE"] == "ru"
@@ -178,7 +179,7 @@ def test_is_task_xml_active_for_current_app(tmp_path, monkeypatch):
     other_exe.parent.mkdir()
     other_exe.write_bytes(b"old-exe")
 
-    monkeypatch.setattr(settings_window, "BASE_DIR", fake_base)
+    monkeypatch.setattr(paths, "BASE_DIR", fake_base)
     monkeypatch.setattr(sys, "frozen", False, raising=False)
 
     # Valid script task (with UTF-16 XML header in 8-bit UTF-8 bytes)
@@ -209,11 +210,11 @@ def test_is_autostart_enabled_uses_schtasks_xml(tmp_path, monkeypatch):
     fake_base.mkdir()
     script_file = fake_base / "focus_popup.py"
     script_file.write_text("# stub\n", encoding="utf-8")
-    monkeypatch.setattr(settings_window, "BASE_DIR", fake_base)
+    monkeypatch.setattr(paths, "BASE_DIR", fake_base)
     monkeypatch.setattr(sys, "frozen", False, raising=False)
 
     monkeypatch.setattr(
-        settings_window.subprocess,
+        win_platform.subprocess,
         "run",
         lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout=b""),
     )
@@ -221,7 +222,7 @@ def test_is_autostart_enabled_uses_schtasks_xml(tmp_path, monkeypatch):
 
     valid_xml = _make_task_xml(sys.executable, f'"{script_file}"')
     monkeypatch.setattr(
-        settings_window.subprocess,
+        win_platform.subprocess,
         "run",
         lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=valid_xml),
     )
@@ -244,10 +245,10 @@ def test_settings_window_no_advanced_or_ai_toggle_and_sticker_safety(qtbot, tmp_
     corrupt_file.write_bytes(b"not-a-valid-png")
 
     env_file = tmp_path / ".env"
-    monkeypatch.setattr(settings_window, "ASSETS_DIR", assets_dir)
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
-    monkeypatch.setattr(settings_window, "DB_FILE", tmp_path / "focusquote.db")
-    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(paths, "ASSETS_DIR", assets_dir)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "DB_FILE", tmp_path / "focusquote.db")
+    monkeypatch.setattr(win_platform, "is_autostart_enabled", lambda: False)
 
     win = settings_window.SettingsWindow()
     qtbot.addWidget(win)
@@ -283,10 +284,10 @@ def test_settings_window_live_language_switching_and_save_preserves_env(qtbot, t
         encoding="utf-8",
     )
     db_file = tmp_path / "focusquote.db"
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
-    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
-    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
-    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "DB_FILE", db_file)
+    monkeypatch.setattr(paths, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(win_platform, "is_autostart_enabled", lambda: False)
 
     win = settings_window.SettingsWindow()
     qtbot.addWidget(win)
@@ -339,10 +340,10 @@ def test_settings_window_live_language_switching_and_save_preserves_env(qtbot, t
 def test_settings_window_manual_sync_updates_stats(qtbot, tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     db_file = tmp_path / "focusquote.db"
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
-    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
-    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
-    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "DB_FILE", db_file)
+    monkeypatch.setattr(paths, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(win_platform, "is_autostart_enabled", lambda: False)
     monkeypatch.setattr(quote_store.QuoteStore, "sync_from_remote", lambda self, timeout=2.5: (True, 7))
 
     win = settings_window.SettingsWindow()
@@ -361,10 +362,10 @@ def test_settings_window_save_preserves_ai_mode_false(qtbot, tmp_path, monkeypat
     env_file = tmp_path / ".env"
     env_file.write_text("AI_MODE=false\nAPP_LANGUAGE=ru\n", encoding="utf-8")
     db_file = tmp_path / "focusquote.db"
-    monkeypatch.setattr(settings_window, "ENV_FILE", env_file)
-    monkeypatch.setattr(settings_window, "DB_FILE", db_file)
-    monkeypatch.setattr(settings_window, "ASSETS_DIR", tmp_path / "assets")
-    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(paths, "ENV_FILE", env_file)
+    monkeypatch.setattr(paths, "DB_FILE", db_file)
+    monkeypatch.setattr(paths, "ASSETS_DIR", tmp_path / "assets")
+    monkeypatch.setattr(win_platform, "is_autostart_enabled", lambda: False)
 
     win = settings_window.SettingsWindow()
     qtbot.addWidget(win)
@@ -381,9 +382,9 @@ def test_settings_window_save_preserves_ai_mode_false(qtbot, tmp_path, monkeypat
 def test_task_toggle_worker_uac_fallback_no_encoded_command_and_timeout(tmp_path, monkeypatch):
     script_file = tmp_path / "install_task.ps1"
     script_file.write_text("# stub\n", encoding="utf-8")
-    monkeypatch.setattr(settings_window, "SCRIPTS_DIR", tmp_path)
-    monkeypatch.setattr(settings_window, "BASE_DIR", tmp_path)
-    monkeypatch.setattr(settings_window, "is_autostart_enabled", lambda: False)
+    monkeypatch.setattr(paths, "SCRIPTS_DIR", tmp_path)
+    monkeypatch.setattr(paths, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(win_platform, "is_autostart_enabled", lambda: False)
 
     calls: list[dict[str, object]] = []
 
@@ -391,7 +392,7 @@ def test_task_toggle_worker_uac_fallback_no_encoded_command_and_timeout(tmp_path
         calls.append({"cmd": cmd, "kwargs": kwargs})
         return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
 
-    monkeypatch.setattr(settings_window.subprocess, "run", fake_run)
+    monkeypatch.setattr(win_platform.subprocess, "run", fake_run)
     worker = settings_window.TaskToggleWorker(True, lang="en")
     results: list[tuple[bool, str]] = []
     worker.completed.connect(lambda enabled, err: results.append((enabled, err)))
@@ -411,10 +412,10 @@ def test_task_toggle_worker_uac_fallback_no_encoded_command_and_timeout(tmp_path
     def fake_run_timeout(cmd, **kwargs):
         calls.append({"cmd": cmd, "kwargs": kwargs})
         if len(calls) == 2:
-            raise settings_window.subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs["timeout"])
+            raise win_platform.subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs["timeout"])
         return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
 
-    monkeypatch.setattr(settings_window.subprocess, "run", fake_run_timeout)
+    monkeypatch.setattr(win_platform.subprocess, "run", fake_run_timeout)
     worker2 = settings_window.TaskToggleWorker(True, lang="en")
     worker2.completed.connect(lambda enabled, err: results.append((enabled, err)))
     worker2.run()
