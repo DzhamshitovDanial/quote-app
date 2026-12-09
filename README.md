@@ -1,84 +1,111 @@
+<div align="center">
+
+<img src="docs/assets/logo.png" alt="FocusQuote logo" width="88" />
+
 # FocusQuote
+
+**A zero-background-RAM anti-procrastination popup for Windows 10 & 11.**
+
+Appears centered on your active monitor on sign-in, unlock, or wake — delivers one sharp focus prompt — and exits completely.
 
 [![CI](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/ci.yml/badge.svg)](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/ci.yml)
 [![Release](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/release.yml/badge.svg)](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/release.yml)
-[![Daily AI Quotes](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/daily_quotes.yml/badge.svg)](https://github.com/DzhamshitovDanial/quote-app/actions/workflows/daily_quotes.yml)
 [![Latest Release](https://img.shields.io/github/v/release/DzhamshitovDanial/quote-app)](https://github.com/DzhamshitovDanial/quote-app/releases/latest)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org/downloads/)
 [![Platform: Windows 10 & 11](https://img.shields.io/badge/platform-Windows%2010%20%26%2011-0078D6.svg)](#)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-A lightweight Windows 10 & 11 desktop popup built with Python (`PyQt6`) that appears centered on your active monitor whenever you sign in, unlock your screen, or wake your PC from sleep — delivering one sharp anti-procrastination prompt before **exiting completely** so it uses **0 MB RAM** in the background.
+[Download Latest Release](https://github.com/DzhamshitovDanial/quote-app/releases/latest) · [Website](https://dzhamshitovdanial.github.io/quote-app/) · [Changelog](CHANGELOG.md) · [Report Bug](https://github.com/DzhamshitovDanial/quote-app/issues/new?template=bug_report.yml) · [Request Feature](https://github.com/DzhamshitovDanial/quote-app/issues/new?template=feature_request.yml)
 
-[Website](https://dzhamshitovdanial.github.io/quote-app/) · [Download v1.2.0](https://github.com/DzhamshitovDanial/quote-app/releases/latest) · [Changelog](CHANGELOG.md)
+</div>
 
-## Screenshots
+---
 
-| Focus Card | Settings Window |
-| :---: | :---: |
-| ![FocusQuote card](docs/screenshots/card.png) | ![FocusQuote settings](docs/screenshots/settings.png) |
+## Preview
 
-## Download (Windows `.exe`)
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="bottom">
+      <img src="docs/screenshots/card.png" alt="FocusQuote popup card" width="460" /><br />
+      <sub><b>Focus Card</b> — frameless dark popup centered on your active display</sub>
+    </td>
+    <td align="center" valign="bottom">
+      <img src="docs/screenshots/settings.png" alt="FocusQuote settings window" width="280" /><br />
+      <sub><b>Settings</b> — language, autostart, library sync &amp; timers</sub>
+    </td>
+  </tr>
+</table>
+</div>
 
-No Python installation is required. The standalone Windows bundle is ~57 MB uncompressed:
+## Key Features
 
-1. Open [**Releases**](https://github.com/DzhamshitovDanial/quote-app/releases/latest).
-2. Download `FocusQuote-vX.Y.Z-windows.zip`.
-3. Extract the archive to a permanent folder (for example, `Documents\FocusQuote`), run `FocusQuote.exe`, click `⚙`, and toggle **Autostart** on.
+- **0 MB Background Footprint** — No tray icon or resident daemon. Windows Task Scheduler launches FocusQuote only when needed, and the process terminates completely as soon as you press `Back to work [Esc]`.
+- **Wakes With Your PC** — Triggers on user sign-in (`AtLogOn`), screen unlock (`SessionUnlock`), Modern Standby `S0` wake (`Kernel-Power` Event IDs `507` & `107`), and classic `S3` sleep/hibernate resume (`Power-Troubleshooter` Event ID `1`), including on battery.
+- **Offline-First + Free Daily Quotes** — Ships with **300 built-in prompts** stored in local SQLite (`focusquote.db`) using **deck-of-cards non-repeating selection**, and optionally syncs fresh daily lines from a shared library with no API key or account required.
+- **Three Built-In Languages (`en`, `ru`, `kk`)** — Switch between **English**, **Русский**, and **Қазақша** directly in Settings; both the UI and active quote pool update immediately.
+- **Anti-Autopilot Cooldown & Blunt Mode** — Configurable dismissal countdown (`COOLDOWN_SEC`, default `3 s`) with a progress bar prevents reflexively closing the card, while **Blunt quotes** lets you toggle sharp, direct nudges.
+- **Dark-Minimalist Native UI** — Frameless `480 px` rounded card with smooth fade-in, cursor-aware multi-monitor centering, click-and-drag repositioning, and optional custom rounded stickers.
 
-> Windows SmartScreen may show an *"Unknown publisher"* prompt on first launch because open-source builds are not code-signed. Click **More info → Run anyway** to proceed.
+## Quick Start
 
-## Features
+### Option A: Standalone Windows `.exe` (Recommended)
 
-- **Zero background memory usage**: No tray icon or resident background daemon. Windows Task Scheduler starts FocusQuote only when needed, and the process terminates completely as soon as you press `Back to work [Esc]`.
-- **Windows 10 & 11 sleep, lock, and login triggers**: Triggers on user sign-in (`AtLogOn`), screen unlock (`SessionUnlock`), Modern Standby S0 wake (`Kernel-Power` Event IDs `507` and `107`), and classic S3 sleep/hibernate resume (`Power-Troubleshooter` Event ID `1`), including while on battery power.
-- **Three built-in languages (`en`, `ru`, `kk`)**: Switch between **English**, **Русский**, and **Қазақша** directly in Settings — both the interface and the active quote pool update immediately.
-- **Offline-first SQLite library + free daily quotes**: Ships with **300 built-in prompts** (100 per language in `quotes.json`) stored in a local SQLite database (`focusquote.db`) using **deck-of-cards non-repeating selection**. When online, FocusQuote syncs fresh daily lines from the shared library (`docs/ai_quotes_db.json`, updated daily by GitHub Actions) — no account or API key required.
-- **Blunt quotes & cooldown guard**: Toggle sharp, direct nudges on or off (`ALLOW_HARSH_QUOTES`), and use the configurable cooldown timer (`COOLDOWN_SEC`, default `3 s`) with a progress bar so you read the prompt instead of dismissing it on autopilot.
-- **Streamlined Settings window**: Toggle **Autostart** in one click (with Windows Task Scheduler XML validation), view live **Quote library** counts and trigger a manual **Update**, switch **Blunt quotes**, adjust cooldown and wake delays, pick a custom sticker, and test with **Preview card**.
-- **Dark-minimalist native UI**: Frameless `480 px` rounded card with smooth fade-in animation, cursor-aware multi-monitor centering, click-and-drag repositioning, and single-instance Windows mutex protection.
-- **Lean runtime footprint**: Uses only `PyQt6` and `python-dotenv` alongside Python's standard library (`urllib.request`, `sqlite3`) — zero heavy HTTP client dependencies.
+No Python installation required (~57 MB uncompressed):
 
-## Quick Start (From Source)
+1. Open [**Releases**](https://github.com/DzhamshitovDanial/quote-app/releases/latest) and download `FocusQuote-vX.Y.Z-windows.zip`.
+2. Extract it to a permanent folder (for example, `Documents\FocusQuote`).
+3. Run `FocusQuote.exe`, click `⚙`, and toggle **Autostart** on.
 
-### 1. Clone and install dependencies
+> [!NOTE]
+> Windows SmartScreen may show an *"Unknown publisher"* warning on first launch because open-source builds are not code-signed. Click **More info → Run anyway** to continue.
+
+### Option B: Run From Source
 
 ```powershell
 git clone https://github.com/DzhamshitovDanial/quote-app.git
 cd quote-app
 python -m pip install -r requirements.txt
-```
-
-### 2. Create a Settings shortcut (recommended)
-
-```powershell
 powershell -ExecutionPolicy Bypass -File .\create_shortcut.ps1
 ```
 
-This creates `FocusQuote.lnk` on your Desktop and in the project root. Double-click **`FocusQuote.lnk`** to open Settings and turn on **Autostart**.
+Double-click the created **`FocusQuote.lnk`** (on your Desktop or in the repo root) to open Settings and enable **Autostart**.
+
+## Architecture & Engineering Highlights
+
+```mermaid
+flowchart LR
+    A["Windows Event<br/>(Logon / Unlock / S0 & S3 Wake)"] --> B["Task Scheduler<br/>(FocusQuote.exe or pythonw)"]
+    B --> C["Win32 Single-Instance Mutex<br/>+ .env / %LOCALAPPDATA% Config"]
+    C --> D["SQLite Deck<br/>(Non-repeating local selection)"]
+    D --> E["PyQt6 Frameless Card<br/>(Cursor-aware monitor centering)"]
+    E -.->|"Optional background sync<br/>(after WAKE_DELAY_SEC)"| F["GitHub Pages JSON<br/>(Updated daily via CI)"]
+    E -->|"Dismiss [Esc]"| G["Process Exits<br/>(0 MB RAM)"]
+```
+
+- **Zero-Cost Daily AI Pipeline**: Instead of requiring every user to manage API keys or hosting a backend, [`.github/workflows/daily_quotes.yml`](.github/workflows/daily_quotes.yml) generates fresh daily prompts on a schedule and commits them to `docs/ai_quotes_db.json` (served via GitHub Pages). Clients fetch incremental updates into local SQLite.
+- **Lean Runtime & Build (~57 MB)**: Uses only `PyQt6` and `python-dotenv` alongside Python's standard library (`urllib.request`, `sqlite3`). Replacing `requests` with `urllib.request` and pruning unused Qt6 modules, DLLs, plugins, and translation catalogs in [`focusquote.spec`](focusquote.spec) cut the uncompressed PyInstaller bundle from ~100 MB to ~57 MB without UPX.
+- **Resilient Windows Integration**: Uses Win32 single-instance mutexes (with seamless handoff when opening Settings from the card), XML verification for registered Task Scheduler triggers, automatic `%LOCALAPPDATA%\FocusQuote` fallback for read-only install directories (e.g., `Program Files`), and pure-ASCII UTF-8 BOM PowerShell scripts for Windows PowerShell 5.1 compatibility.
+- **Cross-Version CI Verification**: Every push and PR runs `ruff`, PowerShell AST + UTF-8 BOM checks, and `pytest` / `pytest-qt` (`QT_QPA_PLATFORM=offscreen`) across Python `3.10–3.13` on Windows.
 
 ## CLI Usage
 
 ```powershell
-# Show the focus card
-python focus_popup.py
-
-# Open the Settings window
-python focus_popup.py --settings
-
-# Force offline mode (skip remote library sync and live API requests)
-python focus_popup.py --offline
-
-# Skip WAKE_DELAY_SEC before background sync
-python focus_popup.py --no-delay
-
-# Print version and exit (FocusQuote 1.2.0)
-python focus_popup.py --version
+python focus_popup.py              # Show the focus card
+python focus_popup.py --settings   # Open the Settings window
+python focus_popup.py --offline    # Force offline mode (skip remote sync and live API calls)
+python focus_popup.py --no-delay   # Skip WAKE_DELAY_SEC before background sync
+python focus_popup.py --version    # Print installed version and exit
 ```
 
-## Configuration (`.env`)
+## Configuration & Advanced Options
 
-All everyday settings can be configured through the Settings window (`⚙` on the card or via `FocusQuote.lnk`). Preferences are saved to `.env` in the application folder (or `%LOCALAPPDATA%\FocusQuote` when installed in a read-only location such as `Program Files`). See [`.env.example`](.env.example) for the full template:
+Everyday options are managed through **Settings** (`⚙` on the card or `FocusQuote.lnk`) and saved to `.env` in the app folder (or `%LOCALAPPDATA%\FocusQuote` when read-only).
+
+<details>
+<summary><b>Environment variables (<code>.env</code>) &amp; optional live AI providers</b></summary>
+
+See [`.env.example`](.env.example) for the full template:
 
 ```env
 # Interface and quote language: kk (Қазақша), ru (Русский), en (English)
@@ -108,62 +135,68 @@ AI_PROXY_URL=
 
 > When `AI_MODE=false` (or `--offline` is passed) and `AI_API_KEY` is empty, FocusQuote stays strictly offline and draws from your local SQLite quote deck with zero network requests.
 
-## Custom Sticker
+</details>
 
-Choose any `.png` or `.jpg` image in **Settings → Sticker**. The image is copied to `assets/sticker.png` or `assets/sticker.jpg` inside your writable config folder and displayed above the quote with rounded corners (up to `120 px` tall).
+<details>
+<summary><b>Custom sticker, manual Task Scheduler scripts &amp; building the <code>.exe</code></b></summary>
 
-## Managing Autostart Manually (PowerShell)
+- **Custom Sticker**: Pick any `.png` or `.jpg` in **Settings → Sticker**. It is copied to `assets/sticker.png` or `assets/sticker.jpg` in your writable config folder and rendered above the quote with rounded corners (up to `120 px` tall).
+- **Manual Autostart (PowerShell)**:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\install_task.ps1
+  powershell -ExecutionPolicy Bypass -File .\uninstall_task.ps1
+  ```
+  Both scripts auto-detect `FocusQuote.exe` or `pythonw.exe` (preferring `.venv\Scripts\pythonw.exe` when running from source).
+- **Build Standalone Executable**:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\build.ps1
+  ```
+  Installs dev dependencies, runs `pytest`, and outputs `dist\FocusQuote\FocusQuote.exe` via [`focusquote.spec`](focusquote.spec).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install_task.ps1
-powershell -ExecutionPolicy Bypass -File .\uninstall_task.ps1
-```
-
-Both scripts automatically detect `FocusQuote.exe` or `pythonw.exe` (preferring `.venv\Scripts\pythonw.exe` when running from source) and are saved as UTF-8 with BOM for Windows PowerShell 5.1 compatibility.
-
-## Building the Standalone Executable
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-The script installs dev dependencies, runs the `pytest` suite, and builds `dist\FocusQuote\FocusQuote.exe` using [`focusquote.spec`](focusquote.spec) (with unused Qt6 modules, DLLs, plugins, and translation catalogs stripped out).
+</details>
 
 ## Development
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-$env:QT_QPA_PLATFORM = "offscreen"; python -m pytest -q   # run test suite
-python -m ruff check .                                   # lint
+$env:QT_QPA_PLATFORM = "offscreen"; python -m pytest -q
+python -m ruff check .
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for guidelines.
+<details>
+<summary><b>Project structure</b></summary>
 
-## Project Structure
+```text
+quote-app/
+├── focus_popup.py              # CLI entry point & compatibility exports
+├── settings_window.py          # Compatibility re-exports for Settings UI & Task Scheduler
+├── quote_store.py              # SQLite storage, deck-of-cards selection & remote sync
+├── i18n.py                     # Localization strings (kk, ru, en)
+├── text_utils.py               # Text normalization, deduplication & validation helpers
+├── quotes.json                 # 300 built-in offline prompts (100 per language)
+├── focusquote/                 # Core application package
+│   ├── paths.py                # Path resolution (%LOCALAPPDATA% fallback) & .env persistence
+│   ├── win_platform.py         # Win32 mutex, Task Scheduler XML checks & UAC worker
+│   ├── ai_client.py            # HTTPS-validated LLM client, prompts & offline fallback
+│   ├── styles.py               # QSS stylesheets & dark theme constants
+│   ├── ui_helpers.py           # Frameless draggable card base, gear icon & sticker loader
+│   ├── card_window.py          # Main FocusQuoteWindow & background sync worker
+│   └── settings_ui.py          # Frameless SettingsWindow & toggle controls
+├── scripts/
+│   └── generate_daily_quotes.py # CI script appending daily quotes to docs/ai_quotes_db.json
+├── docs/                       # GitHub Pages landing page, shared quote DB & screenshots
+├── tests/                      # Automated pytest & pytest-qt suite
+├── install_task.ps1            # Register Windows Task Scheduler triggers
+├── uninstall_task.ps1          # Remove Windows Task Scheduler triggers
+├── create_shortcut.ps1         # Create FocusQuote.lnk shortcuts
+├── focusquote.spec             # Trimmed PyInstaller build configuration
+└── build.ps1                   # Test + PyInstaller build pipeline
+```
 
-- `focus_popup.py` — CLI entry point (`--settings`, `--offline`, `--no-delay`, `--version`) and compatibility exports
-- `settings_window.py` — compatibility re-export module for the Settings UI and Task Scheduler helpers
-- `focusquote/` — internal application package:
-  - `paths.py` — path resolution (`%LOCALAPPDATA%\FocusQuote` fallback), provider config, and `.env` persistence
-  - `win_platform.py` — single-instance Windows mutex, Task Scheduler XML verification, and UAC autostart worker
-  - `ai_client.py` — HTTPS-validated LLM requests, response size guards, prompts, and offline fallback
-  - `styles.py` — QSS stylesheets and visual theme constants
-  - `ui_helpers.py` — shared frameless draggable card base class, gear icon, and rounded sticker loader
-  - `card_window.py` — main FocusCard PyQt6 widget and background sync worker
-  - `settings_ui.py` — frameless SettingsWindow PyQt6 widget and toggle controls
-- `quote_store.py` — SQLite storage (`focusquote.db`), deck-of-cards non-repeating selection, and shared library sync
-- `i18n.py` — UI localization strings for `kk`, `ru`, and `en`
-- `text_utils.py` — text normalization, deduplication, and quote validation helpers
-- `quotes.json` — 300 built-in offline quotes (100 each in `kk`, `ru`, and `en`)
-- `scripts/generate_daily_quotes.py` — CI script that appends daily AI quotes to `docs/ai_quotes_db.json`
-- `install_task.ps1` / `uninstall_task.ps1` — register and remove the Windows Task Scheduler triggers
-- `create_shortcut.ps1` — create `FocusQuote.lnk` shortcuts on the Desktop and in the app folder
-- `focusquote.spec` / `build.ps1` — trimmed PyInstaller build configuration and build script
-- `tests/` — automated `pytest` & `pytest-qt` test suite
-- `docs/` — GitHub Pages landing page, shared daily quote database (`ai_quotes_db.json`), and screenshots
-- `assets/icon.ico` — application icon
-- `.env.example` — configuration template
+</details>
 
-## License
+## Contributing & License
 
-This project is licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE) (due to bundling PyQt6). See [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for third-party component license notices.
+Contributions, bug reports, and feature ideas are welcome! Please check [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before opening a PR.
+
+Licensed under the [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE) (due to bundling PyQt6). See [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) for third-party notices.
