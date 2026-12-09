@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "focusquote"
-version = "1.1.0"
+version = "1.2.0"
 description = "Anti-procrastination popup for Windows 11 — a hard-hitting focus check on login, unlock and wake."
 readme = "README.md"
 requires-python = ">=3.10"

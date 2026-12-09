@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Changed
 
 - Replaced `requests` with standard-library `urllib.request` (`_post_json`) in
@@ -14,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pyproject.toml`.
 - Changed the AI API request timeout from `(2.5, 4.0)` tuple to a unified `5.0`s
   float timeout (`API_TIMEOUT_SEC = 5.0`).
+- Simplified the Settings window UI by removing advanced AI provider/key fields
+  and technical jargon.
 - Optimized `focusquote.spec`: expanded `excludes` (unused `PyQt6` submodules,
   `unittest`, `pydoc`, `pdb`, `doctest`) and filtered unused Qt6 DLLs
   (`opengl32sw.dll`, `Qt6Pdf.dll`, `Qt6Network.dll`, `Qt6Svg.dll`, etc.),
@@ -25,8 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Restored `docs/index.html` with the FocusQuote landing page (replacing an
-  erroneously committed quiz file) and updated its EN/RU copy for v1.1.0 without
-  technical jargon.
+  erroneously committed quiz file) and updated its EN/RU copy without technical
+  jargon.
+- Restored UTF-8 BOM on `install_task.ps1`, `uninstall_task.ps1`, and
+  `create_shortcut.ps1` for Windows PowerShell 5.1 and CI compatibility.
 
 ## [1.1.0] - 2026-12-08
 
@@ -77,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Runtime state (`last_quote.txt`) is now written to `%LOCALAPPDATA%\FocusQuote`
   so the app works when installed in a read-only location such as Program Files.
 
-[Unreleased]: https://github.com/DzhamshitovDanial/quote-app/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/DzhamshitovDanial/quote-app/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/DzhamshitovDanial/quote-app/releases/tag/v1.2.0
 [1.1.0]: https://github.com/DzhamshitovDanial/quote-app/releases/tag/v1.1.0
 [1.0.0]: https://github.com/DzhamshitovDanial/quote-app/releases/tag/v1.0.0

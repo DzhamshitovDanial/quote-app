@@ -60,7 +60,7 @@ import text_utils
 from i18n import DEFAULT_LANGUAGE, normalize_language, parse_bool, tr
 from quote_store import QuoteStore
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 
 def _resolve_resource_dir() -> Path:
