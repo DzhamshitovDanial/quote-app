@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-17",
+  "updated_at": "2026-12-18",
   "provider": "DeepSeek",
   "total": {
-    "kk": 168,
-    "ru": 266,
-    "en": 295
+    "kk": 174,
+    "ru": 293,
+    "en": 323
   },
   "quotes": {
     "kk": [
@@ -1015,6 +1015,42 @@
         "text": "Ертеңгі өкініштің орнына бүгін бір қадам жаса.",
         "category": "harsh",
         "added_at": "2026-12-17"
+      },
+      {
+        "id": "d17a90c60f0d",
+        "text": "Қай нәтиже сені бүгін толық қанағаттандырады?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "27161f5efea7",
+        "text": "Бір тапсырма, бір қадам, кідіріссіз баста.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "cb77db01afc8",
+        "text": "Тақырыпты өз сөзіңмен қысқаша түсіндіріп көр, содан кейін оқулықпен салыстыр.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3b3ebd4c7fa0",
+        "text": "Тақырыпты ауыстырып, алдыңғы материалдан бір сұраққа жауап бер.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "5ad9d40f5282",
+        "text": "Өзіңе тест құрастырып, жауаптарыңды тексер.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "a5c6f66477f0",
+        "text": "Уақыттың құнын түсін, әр минутыңды мағыналы іске арна.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
       }
     ],
     "ru": [
@@ -2613,6 +2649,168 @@
         "text": "Плевать на настроение: решил — сделай, а не ищи причины.",
         "category": "harsh",
         "added_at": "2026-12-17"
+      },
+      {
+        "id": "9bea5a3526ca",
+        "text": "С какой задачи начнёшь, чтобы день не ушёл впустую?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "ea7ab2a211ff",
+        "text": "Какой результат тебе нужен к концу сегодняшней работы?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3a327a04ead3",
+        "text": "Какую одну задачу ты закроешь, если отключишь все отвлечения?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "b78414cc931a",
+        "text": "С чего ты начнёшь, чтобы не распыляться на мелочи?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "bd94959763bf",
+        "text": "Что ты можешь закончить за ближайшие двадцать минут?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "0d0490a212f7",
+        "text": "Какой шаг ты сделаешь первым, чтобы не топтаться на месте?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "683ffbc36393",
+        "text": "Одно дело. Начал — довёл до конца.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "ff9d983b25e0",
+        "text": "Без паузы: выбрал и приступил.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3a61bdaca962",
+        "text": "Тишина в голове, работа в руках.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "f2dcd77b9328",
+        "text": "Проговори ключевой вывод по памяти, затем открой источник и найди расхождения.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "500e78bc0adb",
+        "text": "Сначала набросай решение по памяти, потом проверь себя по учебнику.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "1b1c7533c7f6",
+        "text": "Чередуй два похожих вопроса вперемешку, чтобы мозг учился различать их, а не запоминать порядок.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "7e04f2858f14",
+        "text": "Останови чтение и восстанови логику раздела своими словами, затем проверь, где потерял суть.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "5894396fdfba",
+        "text": "Придумай три вопроса по новому разделу и ответь на них без конспекта, прежде чем считать тему пройденной.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "a7d8072b29fb",
+        "text": "Ошибку разбери письменно: что пошло не так, какой шаг верный и какую похожую задачу решить следом.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "68d7f4a5d6dd",
+        "text": "Планируй своё действие, а не чужую реакцию: на первое ты влияешь, на второе нет.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "80331e0634de",
+        "text": "Не трать силы на то, что уже решено вне тебя; сосредоточься на следующем своём шаге.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "4a6cdbfb68c1",
+        "text": "Трудность объёмна, пока не разбита на шаги; разбей и сделай первый.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "57867f784b43",
+        "text": "То, что вне твоего контроля, не заслуживает твоего внимания прямо сейчас.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "b32bd0d7c0a7",
+        "text": "Каждая неудача — материал для следующего решения, а не повод для тревоги.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "56139a952283",
+        "text": "Сосредоточься на своём действии, и беспокойство само потеряет опору.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3e63d38c4856",
+        "text": "Хватит искать причину, просто начни и не тупи.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "78a3b7005a6b",
+        "text": "Не жди настроения: плевать на него, делай что решил.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "ef597e96f3e0",
+        "text": "Лень — это привычка отмазываться; брось её и займись делом.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "714bcc8c8c49",
+        "text": "Отмазки не решают задачи: соберись и сделай один шаг.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "a53b83fe83ea",
+        "text": "Тупить перед делом — худший выбор, чем сама сложная работа.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "a9e6d54e2288",
+        "text": "Не тяни время — начни то, что ты звал «сейчас» уже третий раз.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
       }
     ],
     "en": [
@@ -4385,6 +4583,174 @@
         "text": "You have the time; you just keep giving it away. Take one thing back.",
         "category": "harsh",
         "added_at": "2026-12-17"
+      },
+      {
+        "id": "ea0ff3238a71",
+        "text": "What one thing, done in the next thirty minutes, would make today count?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "e43e9979a82a",
+        "text": "Which pending task would you rather finish than explain why you didn't?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "5c8e93def95b",
+        "text": "If you could only complete one item, which would remove the most weight?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "c47e50c0ddef",
+        "text": "What are you pretending not to see on your list right now?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "80e5f148c82d",
+        "text": "Which piece of this work can you do from memory, without notes?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "e162f9f9f3cc",
+        "text": "Which obligation keeps resurfacing because you keep sidestepping it?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "81042f696257",
+        "text": "Is this attention going toward what matters, or just what's loudest?",
+        "category": "question",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "38d79c9d92cc",
+        "text": "Choose it, then do it without discussion.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "6b92233c59ee",
+        "text": "Begin quietly; momentum follows.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "0007ae5b9e4f",
+        "text": "Small start, no negotiation.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "4c1fbd0dbd4f",
+        "text": "Hands on the task first; feelings later.",
+        "category": "mantra",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "9cc406f4cd01",
+        "text": "Before opening the textbook, attempt two problems unaided so the reading fills a visible gap instead of everything.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3e1cd2ea5df4",
+        "text": "Explain the section in your own sentences without looking, then reopen the source only where you stumble.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "710991db0c0c",
+        "text": "Turn each chapter heading into a question, answer it from memory, then verify against the text.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "e134721ea2fc",
+        "text": "Revisit the same problem three days later cold and note what changed in how you solve it.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "b3a3d4c2d63d",
+        "text": "Interleave related topics within one session, then self-test which method each question demands.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "30c526431b00",
+        "text": "Log every error as a sentence describing the wrong turn, then rework similar problems until that turn vanishes.",
+        "category": "study",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "90e20b7aef1a",
+        "text": "You choose your effort and attention; let the result arrive without your grip on it.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "8df5664ce4b4",
+        "text": "Difficulty is part of the work, not proof you are doing it wrong. Proceed calmly.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "3c1674b68726",
+        "text": "Dread is a rehearsal, not a plan. Set it aside and act on what's in front of you.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "eacdd3765c05",
+        "text": "Focus only on what your next action can affect; release the rest without argument.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "404812a0e30b",
+        "text": "Hours spent cannot be recovered, so give this one the respect it deserves.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "247daee37df8",
+        "text": "Others judge from outside; you live inside your own choices. Spend attention there.",
+        "category": "stoic",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "27399205d4bc",
+        "text": "You know exactly what you are stalling. Stop pretending and deal with it.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "c5a9ed31ac7f",
+        "text": "Say your excuse out loud; it sounds weaker than you imagined. Now move.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "7781b3d07fe3",
+        "text": "Waiting for the right mood is procrastination wearing a nicer outfit. Begin anyway.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "66877e77eabf",
+        "text": "The work does not require your permission or enthusiasm. Do it as it is.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
+      },
+      {
+        "id": "027f489dc249",
+        "text": "You keep finding time for lesser things, so find some for the real one.",
+        "category": "harsh",
+        "added_at": "2026-12-18"
       }
     ]
   }
