@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-20",
+  "updated_at": "2026-12-21",
   "provider": "DeepSeek",
   "total": {
-    "kk": 179,
-    "ru": 341,
-    "en": 372
+    "kk": 203,
+    "ru": 364,
+    "en": 396
   },
   "quotes": {
     "kk": [
@@ -1081,6 +1081,150 @@
         "text": "Тақырыпты өз сөзіңмен қысқаша жаз, сосын оқулықпен салыстырып, айырмасын түзет.",
         "category": "study",
         "added_at": "2026-12-19"
+      },
+      {
+        "id": "3851b192abfc",
+        "text": "Осы отырыста қай бір нақты міндетті бүгін аяқтайсың?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "70936338a12e",
+        "text": "Қазір бастаған ісіңнің ең маңызды бөлігі қайсы?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "7bc52dc17e41",
+        "text": "Бүгінгі жұмысыңның өлшенетін бір нәтижесін атап бер.",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "2cc1aaa5330d",
+        "text": "Осы жобаңның қазіргі ең кешіккен қадамы қайсы?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "86217943baab",
+        "text": "Бірінші болып қолға алатын нақты ісің қайсы?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "9c6084e57acf",
+        "text": "Бүгінгі мақсатың бір сөйлеммен қалай тұжырымдалады?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "a0a03cafa068",
+        "text": "Қай жұмысты аяқтау сені ең көп жеңілдетеді?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "036c6aabb04e",
+        "text": "Баста, кейін түзет.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "e73adca988d7",
+        "text": "Кідірмей кіріс.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "e7249cd7e337",
+        "text": "Оқығанды кітапты жауып, өз сөзіңмен бес жолмен жаз да, түпнұсқамен салыстыр.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "af88dce97d4e",
+        "text": "Жіберген қатеңнің себебін бір сөйлеммен жаз, келесі жолы сол қатені болдырмау үшін не істейсің?",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "4621b01aae5b",
+        "text": "Тақырыпты достарыңа түсіндіргендей етіп айт, түсінбеген жеріңді қайта оқы.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "122454fc1768",
+        "text": "Алдыңғы тақырыптан үш сұрақ құрастырып, жауабын кітапқа қарамай жаз.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "d255b1c83fc2",
+        "text": "Бүгінгі тақырыпты бір бетке сызба етіп түсір, кілт ұғымдарды сұрақ түрінде жаз.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "0512283a17f8",
+        "text": "Қолыңнан келмейтін нәрсеге уайымдама, қолыңда барды дұрыс жұмса.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "abac8915c5eb",
+        "text": "Әр минутың қайтымсыз, сондықтан бүгінгі уақытыңды мағыналы іске арна.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "3f55fbab10af",
+        "text": "Қиындық келгенде тыныштал, оның қай бөлігі сенің еркіңде екенін анықта.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "dcd59fdf10c5",
+        "text": "Болмаған істі ойлап әуре болма, қазір қолыңда бар мүмкіндікті пайдалан.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "46facb514eb4",
+        "text": "Сенің әрекетіңді бақылауға болады, ал басқалардың пікірін бақылауға болмайды.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "e58809e2dfb8",
+        "text": "Уақытыңды өкінішке емес, келесі қадамды ойлауға жұмса.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "f064930880d3",
+        "text": "Жалқаулық ертең де сол жерде қалдырады, қозғал.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "256564573440",
+        "text": "Күтуді қой, бастамасаң ештеңе өзгермейді.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "3e7b994965a8",
+        "text": "Сөзді қой, іске көш.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "0780bf5c962e",
+        "text": "Сенің сылтауыңды ешкім естімейді, нәтиже керек.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
       }
     ],
     "ru": [
@@ -3129,6 +3273,144 @@
         "text": "Твоё «потом» — фигня, берись за дело сейчас.",
         "category": "harsh",
         "added_at": "2026-12-20"
+      },
+      {
+        "id": "b5f4e74c555d",
+        "text": "С какой задачи ты начнёшь, если у тебя есть 25 минут?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "1434c8d83062",
+        "text": "Что ты можешь закрыть одним усилием, пока внимание свежее?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "2651ce73b5e1",
+        "text": "Что мешает тебе начать прямо сейчас?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "f39a5a1c44d7",
+        "text": "Какой пункт списка ты откладываешь чаще остальных?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "34bd4d591321",
+        "text": "Что ты сделаешь, чтобы к концу дня не жалеть о потерянном времени?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "5c9f9e075e0b",
+        "text": "Какое дело требует твоего внимания в первую очередь?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "176144fff599",
+        "text": "Сколько минут ты готов отдать одной задаче без переключений?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "916e53c56358",
+        "text": "Меньше слов — больше действий.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "59f609eaaff8",
+        "text": "Собранность важнее скорости.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "000af7da2d07",
+        "text": "Прогони вчерашний материал по памяти без подсказок и только потом открывай конспект.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "f836df3fba82",
+        "text": "Объясни правило своими словами одному воображаемому слушателю и проверь, где запнулся.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "094a1d1a6137",
+        "text": "Разбери ошибки из последнего теста по отдельности: каждая покажет своё слабое место.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "d3cb65a1b86a",
+        "text": "Смешивай два похожих раздела в одной тренировке, чтобы научиться их различать.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "85ffb0b0280f",
+        "text": "Составь пять вопросов по теме и честно ответь на них, не заглядывая в записи.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "43572bcd9677",
+        "text": "Сначала попробуй решить пример по новой теме, потом читай разбор и сравнивай ход.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "ec803f8910ad",
+        "text": "Ты не управляешь обстоятельствами, но управляешь тем, что делаешь с ними.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "7a2eb5bff411",
+        "text": "Трудная задача требует не напряжения, а ясного следующего шага.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "3c2b828076d6",
+        "text": "Суди себя по своим усилиям, а не по чужому одобрению.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "4ad4832782fa",
+        "text": "То, что ты не можешь изменить, стоит принять без лишних мыслей.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "5ce79b49a765",
+        "text": "Хватит тупить, открой задачу и начни.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "7fbca3285191",
+        "text": "Лень не лечится размышлениями, только действием.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "755b0af7a9dc",
+        "text": "Не изображай занятость, сделай одну полезную вещь.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "9343fe6d6e8d",
+        "text": "Отмазки закончились, займись делом.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
       }
     ],
     "en": [
@@ -5363,6 +5645,150 @@
         "text": "You know what needs doing, so stop dressing up delay as planning.",
         "category": "harsh",
         "added_at": "2026-12-20"
+      },
+      {
+        "id": "94a684ef3545",
+        "text": "Which open item would you regret leaving untouched if the day ended now?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "1ee103456b4d",
+        "text": "What is the smallest piece of this job you can finish in one sitting?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "ad63f05f9566",
+        "text": "If you had to show one result to someone, what would you produce first?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "6a6d04410cb9",
+        "text": "What needs your attention most right now, and what can wait honestly?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "adcf0efeda15",
+        "text": "Where does this work actually begin once you stop organizing it?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "5a43d4a1723d",
+        "text": "Which unfinished thing would feel lighter the moment you actually touched it?",
+        "category": "question",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "c5b096950fdd",
+        "text": "Pick one task and finish it.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "3c0890b6005b",
+        "text": "Work first, judge the work later.",
+        "category": "mantra",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "01183aac916e",
+        "text": "Test yourself after an hour, then again three days later; rereading between tests barely helps.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "a67b2aef5741",
+        "text": "Explain the idea to someone imaginary, out loud, and mark exactly where the explanation stalls.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "ee0498bc9d5a",
+        "text": "Try the practice problem before reading the worked solution, so the attempt exposes what you truly know.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "cc0beedc9f6b",
+        "text": "Keep a short log of wrong answers with cause tags, and review it before each new practice set.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "aa346ce1081f",
+        "text": "Interleave two related topics in every session, and force yourself to say how they differ.",
+        "category": "study",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "ef7c29af0c11",
+        "text": "Your effort is yours to direct; the outcome is not, so give it less of your worry.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "506dc917b4e8",
+        "text": "You can choose your response to difficulty; the difficulty itself you simply accept and work through.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "d2bde0167696",
+        "text": "Some tasks will be hard today; meet them calmly and do the part you actually control.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "f73d87cfe217",
+        "text": "Anxiety about results you cannot steer only removes attention from the work you can do.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "085c0abd8817",
+        "text": "Judge your work by how well you applied yourself, not by what others happened to decide.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "9297255095e0",
+        "text": "Reserve your concern for your own choices, and let the rest be as it turns out.",
+        "category": "stoic",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "6513255270b5",
+        "text": "You are not going to feel more like it in ten minutes. Start anyway.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "868d8c2f457e",
+        "text": "Clear the desk and the excuse together, then do one honest block of work.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "3000f5d40d9e",
+        "text": "Reorganizing your list is not a task. Do the thing on it.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "325b42b327d2",
+        "text": "You have rehearsed every excuse already. None of them give you the result.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
+      },
+      {
+        "id": "a45ec08ac33d",
+        "text": "Comfort costs more than you think, and you are paying it in unfinished work.",
+        "category": "harsh",
+        "added_at": "2026-12-21"
       }
     ]
   }
