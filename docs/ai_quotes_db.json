@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-22",
+  "updated_at": "2026-12-23",
   "provider": "DeepSeek",
   "total": {
-    "kk": 211,
-    "ru": 387,
-    "en": 420
+    "kk": 220,
+    "ru": 396,
+    "en": 437
   },
   "quotes": {
     "kk": [
@@ -1273,6 +1273,60 @@
         "text": "Тек өз әрекетіңді бақыла, қолыңнан келмейтін нәрсеге күшіңді жұмсама.",
         "category": "stoic",
         "added_at": "2026-12-22"
+      },
+      {
+        "id": "f76e129fe567",
+        "text": "Бүгінгі жұмысыңды бір сөйлеммен қалай сипаттар едің?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "47f2d59b6ca1",
+        "text": "Бүгін қандай нәтижені көрсең, күніңді толық деп санайсың?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "39b9cec7502e",
+        "text": "Осы жұмыстың нәтижесін немен өлшеп, қалай дәлелдейсің?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "0b55aa28e4d3",
+        "text": "Оқығанды кітапты жауып, өз сөзіңмен қысқаша айтып бер, сосын қай жерде шатасқаныңды жаз.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "2f2e3fe596c6",
+        "text": "Бүгінгі материалдан үш сұрақ құрастырып, оларға еш қарамай жауап бер, әлсіз жерін қайта қара.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "089d06307b54",
+        "text": "Қате шыққан есептің себебін жеке жазып, сол қатеге ұқсас тағы бір мысалды өз бетіңмен шығар.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "2f0431875ff0",
+        "text": "Үш күн бұрын оқығанды еске түсіріп, ең әлсіз тұсыңды тауып, сол бөлікті қайта бекіт.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "38828a2c8ad9",
+        "text": "Кедергіге емес, келесі қадамға қара да, қолыңда барды іске асыр.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "579e292964ea",
+        "text": "Сылтау табу оңай, ал нәтиже көрсету қиын, соңғысын таңда.",
+        "category": "harsh",
+        "added_at": "2026-12-23"
       }
     ],
     "ru": [
@@ -3597,6 +3651,60 @@
         "text": "Ты можешь лучше, чем сейчас; перестань себя жалеть.",
         "category": "harsh",
         "added_at": "2026-12-22"
+      },
+      {
+        "id": "00175fb09574",
+        "text": "Что самое важное нужно сделать в первую очередь?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "21821495e71f",
+        "text": "С какого действия начнётся твой прогресс сегодня?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "1f1cad1c962a",
+        "text": "Что ты отложишь, чтобы освободить время для главного?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "2e4dd1ff4601",
+        "text": "Что ты сделаешь, чтобы этот час не прошёл впустую?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "f695efbcb7e6",
+        "text": "Какой шаг приблизит тебя к цели, даже если он небольшой?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "7f3016c985b8",
+        "text": "Без лишних мыслей, просто делай.",
+        "category": "mantra",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "955ce3eadf7e",
+        "text": "После изучения темы перескажи её вслух своими словами, не подглядывая, и проверь, что упустил.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "07a593f783b5",
+        "text": "Чередуй в одной сессии две похожие темы, чтобы мозг учился их различать и не путать.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "88d5a6743e9e",
+        "text": "Хватит тупить — начни с любого дела, и оно пойдёт.",
+        "category": "harsh",
+        "added_at": "2026-12-23"
       }
     ],
     "en": [
@@ -6119,6 +6227,108 @@
         "text": "You are not stuck, you are stalling. Pick the task and move.",
         "category": "harsh",
         "added_at": "2026-12-22"
+      },
+      {
+        "id": "1e9a5b0c6abb",
+        "text": "What would done look like for your most important task?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "c6f7008e9d75",
+        "text": "What can you start immediately without needing anything else first?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "670a019154ff",
+        "text": "Which responsibility have you been carrying around without acting on?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "566b16aeedfe",
+        "text": "Which small task would remove the most friction from your next step?",
+        "category": "question",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "a5046e81b171",
+        "text": "Open the work and begin.",
+        "category": "mantra",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "c7c8f0d64235",
+        "text": "Do the first step without negotiating.",
+        "category": "mantra",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "e8932a4b5389",
+        "text": "Before opening notes, write five questions from memory about the last topic you studied.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "e7115b716ba9",
+        "text": "Work a problem first, then read the theory; the gaps you hit will tell you what to read closely.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "f804f3064ca1",
+        "text": "Interleave two related topics in one session so you practice choosing the right method, not just applying one.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "5e1cc07ee6ad",
+        "text": "After each study block, close everything and write a two-minute summary from memory, then check it.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "5537b3fedfd7",
+        "text": "Classify each error by cause: misread, missing concept, or rushed step; only then decide the fix.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "e1b6e2e21187",
+        "text": "Explain a concept aloud from scratch, and when you hesitate, that exact spot is what to review.",
+        "category": "study",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "6a0809272d06",
+        "text": "Your effort and attention are yours to direct; everything else can be met with less worry.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "e81be34af9c3",
+        "text": "Difficulty is expected; meet it calmly and handle the part that is actually yours.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "387555b173af",
+        "text": "Accept what is already true, then act on the part that answers to your choices.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "213d80bcc9ff",
+        "text": "Judge your day by the quality of your attention, not by results outside your reach.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
+      },
+      {
+        "id": "3dc4cdddc316",
+        "text": "Some friction is unavoidable; carry it without adding complaints on top.",
+        "category": "stoic",
+        "added_at": "2026-12-23"
       }
     ]
   }
