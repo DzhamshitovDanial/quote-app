@@ -1,10 +1,10 @@
 {
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "provider": "DeepSeek",
   "total": {
-    "kk": 329,
-    "ru": 582,
-    "en": 631
+    "kk": 347,
+    "ru": 604,
+    "en": 653
   },
   "quotes": {
     "kk": [
@@ -1981,6 +1981,114 @@
         "text": "Тақырыпты ауыстырып, екіншісін түсіндіріп көр, сосын біріншісіне қайт.",
         "category": "study",
         "added_at": "2027-01-01"
+      },
+      {
+        "id": "266401708064",
+        "text": "Қолыңдағы істің қайсысы бірінші кезекте назар талап етеді?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "2236eaa1542a",
+        "text": "Қай міндетті орындамайынша, өзіңді тыныш сезінбейсің?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "111f8762ed96",
+        "text": "Осы сессияда нені аяқтасаң, келесі қадам жеңілдейді?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "0ebbbb5059f1",
+        "text": "Алдыңдағы істердің ішінен біреуін таңдап, оған қанша уақыт керек?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "dd0c4438c242",
+        "text": "Бүгін қай істі аяқтамасаң, ертең ол қайтадан алдыңа келеді?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "b750b2424b95",
+        "text": "Қазір қандай әрекет жасасаң, кешкі жағдайың жеңіл болады?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "48c2167d088b",
+        "text": "Алдымен баста, кейін ретте.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "193ee1493bfa",
+        "text": "Қимылда, ойлану кейін жалғасады.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "69691c35dc17",
+        "text": "Жауапқа қарамай есепті шығар, қатеңді талдап, содан кейін үлгімен қайта шығар.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "ddc772501fbb",
+        "text": "Теорияны оқымай тұрып, есепті өзің шығарып көр; қай жерде тоқтағаныңды жазып қой.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "e13cb43e1015",
+        "text": "Тақырыпты бір бет қағазға қысқаша жаз, сосын қағазға қарамай еске түсір.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "75373caffdf3",
+        "text": "Жіберген қатеңді жеке дәптерге жазып, себебін түсіндір, сол қатені қайталамау үшін жаңа есеп шығар.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "7c2bb9cca2d4",
+        "text": "Екі тақырыпты кезекпен түсіндір: біреуін айтып болған соң, екіншісіне көшіп, сосын қайта орал.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "5e6902c6e1b5",
+        "text": "Қолыңнан келетін әрекетке ғана күш жұмса, қалғанына сабырмен қара.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "a7baa16280fc",
+        "text": "Сыртқы жағдайды өзгерте алмасаң, оған деген көзқарасыңды реттеп ал.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "cb03a364607b",
+        "text": "Артық уайым күшіңді сорып қояды, оны қолыңнан келетін іске бағытта.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "9f83bd775e41",
+        "text": "Сылтау табуға жұмсаған уақытыңды нақты бір іске жұмса.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "356e2e54c4a3",
+        "text": "Жоспар жазумен күн өтпейді, қолды қимылдат.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
       }
     ],
     "ru": [
@@ -5475,6 +5583,138 @@
         "text": "Меньше болтовни, больше закрытых задач.",
         "category": "harsh",
         "added_at": "2027-01-01"
+      },
+      {
+        "id": "bb2e8e580338",
+        "text": "Какой конкретный шаг приблизит результат быстрее всего?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "78c7c049a6d4",
+        "text": "Что можно сделать одной короткой серией действий прямо сейчас?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "2fd39bf10e91",
+        "text": "Какая одна задача требует внимания именно сегодня?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "965ea2a4b9c6",
+        "text": "Какой результат ты назовёшь достойным этого дня?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "2658c541bd43",
+        "text": "Начни тихо и по делу.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "df45e68068ed",
+        "text": "Фокус короткий, действие точное.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "7536543a06a9",
+        "text": "Закрой источник и перескажи тему своими словами, потом проверь пропуски по тексту.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "936b63b497ec",
+        "text": "Смешай две связанные темы в одном подходе, чтобы различия запомнились лучше.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "c58213d4ff01",
+        "text": "Сначала попробуй решить пример без подсказки, затем сравни каждый шаг с образцом.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "05d902d4e883",
+        "text": "Перед повторением напиши по памяти три главных тезиса, потом дополни их по конспекту.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "3d071fbe3d6c",
+        "text": "Разбери свою ошибку до мелочей, а не заучивай правильный ответ.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "45715e0d9096",
+        "text": "Составь три вопроса по теме без заглядывания в записи и ответь на них вслух.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "86657af8135c",
+        "text": "Твоё дело — качественно сделать шаг, а не гарантировать идеальный исход.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "1292402d4179",
+        "text": "То, что уже случилось, просто факт; силы нужны тому, что ещё можно изменить.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "eb1d4fe14c02",
+        "text": "Тревога о том, что вне твоей власти, лишь заберёт внимание у посильного дела.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "371e4210c015",
+        "text": "Пусть трудность останется трудностью, а ты сохрани ясность и сделай следующий разумный шаг.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "eea0ef1326c3",
+        "text": "Каждый час нельзя вернуть, но можно потратить его на то, что считаешь важным.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "628e21d10714",
+        "text": "Пока есть действие, доступное сейчас, оставь пустые переживания без работы.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "7197e1702291",
+        "text": "Хватит жевать сопли — берись и сделай.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "c8daba58d1c6",
+        "text": "Отмазки в сторону, работай спокойно и собранно.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "380533986916",
+        "text": "Хватит фигнёй страдать — займись одной конкретной задачей.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "6faedeb9275c",
+        "text": "Меньше разговоров и сомнений, больше сделанных шагов.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
       }
     ],
     "en": [
@@ -9263,6 +9503,138 @@
         "text": "The longer you stall, the heavier it gets. Start now.",
         "category": "harsh",
         "added_at": "2027-01-01"
+      },
+      {
+        "id": "bbcf900d8fd5",
+        "text": "What one thing, finished today, would let you rest without guilt?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "2873e8eb2d90",
+        "text": "What would you do next if you stopped waiting for clarity?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "b0cb289e004d",
+        "text": "Which task are you pretending is less urgent than it is?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "31306862239a",
+        "text": "What can you finish before lunch if you begin immediately?",
+        "category": "question",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "5f61a2f8180d",
+        "text": "Do the work in front of you.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "0f92582e532d",
+        "text": "Begin without announcing it.",
+        "category": "mantra",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "f840bf36de26",
+        "text": "Before your next lecture, skim the topic and write three questions you expect the material to answer.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "ec5c85301320",
+        "text": "When you get stuck, write the next step you would take if you had to guess, then verify it.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "1a62699df9fb",
+        "text": "Explain the concept aloud to an imaginary beginner and note the exact point where your words stumble.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "e3e4ed27ec0b",
+        "text": "Turn each heading into a question before reading, then answer it from memory afterward.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "fb2243525d33",
+        "text": "After a study session, list the three ideas you could teach today without looking at any notes.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "9ae99d2a1da8",
+        "text": "Solve three problems from mixed topics without labels, then check which method each required.",
+        "category": "study",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "0b334c7064c9",
+        "text": "You cannot control the outcome, only the effort you put into each step; focus there.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "812218e31755",
+        "text": "The day will bring difficulty; meet it without complaint and handle what is in front of you.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "8d6427a2a5d3",
+        "text": "Worrying about what others decide wastes energy you could spend on your own next action.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "8ee7a0f83c68",
+        "text": "You have limited time; spend it on what you can influence and let the rest be.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "00937c585eb2",
+        "text": "Difficulty is expected, so approach it calmly and do only what the situation requires.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "5573059a5d62",
+        "text": "Your peace depends on your judgments, not on events; choose a calm response to what comes.",
+        "category": "stoic",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "2a37ae42bb13",
+        "text": "You know what to do. The hesitation is just avoidance dressed up as thought.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "b5b55cb5bd3f",
+        "text": "Excuses do not reduce the work. They just delay the start.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "9128f8ca7eb9",
+        "text": "You have avoided this long enough. Address it now.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
+      },
+      {
+        "id": "549fe808d3d0",
+        "text": "The work is still there. Pick it up and finish it.",
+        "category": "harsh",
+        "added_at": "2027-01-02"
       }
     ]
   }
